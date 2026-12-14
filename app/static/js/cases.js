@@ -1,160 +1,182 @@
-/* Q-Route Engine use cases: one QIEA core, many problems. window.QCases = { mount() } */
+/* Q-Route use cases: hub + one deep, deep-linkable page per case (#/cases/<name>[/<section>]).
+   window.QCases = { hub(page), build(page, name), mount(page, name, sec), leave(), title(name), scrollTo(sec) } */
 (function () {
-  const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
-  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-  const el = (t, a = {}, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
-  const api = (p, b) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json());
-  const size = svg => { const W = svg.clientWidth || 400, H = svg.clientHeight || 300; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = ''; return [W, H]; };
-  const S = { cur: null, res: {}, peak: true, seq: 'S1-20', seed: 0, busy: false };
+  const { h, $, $$, api, esc, nf, ms, C } = QK;
+  const ORDER = ['network', 'fleet', 'protein', 'drug', 'roster'];
+  const SEC = [['problem', 'Problem'], ['encoding', 'Encoding'], ['cost', 'Cost'], ['lab', 'Live lab'], ['search', 'Inside the search'], ['explain', 'Explain']];
+  let CUR = null;
+  const D = n => QK.cases[n];
 
-  const CFG = {
-    network: { title: 'Network routing', desc: 'Route 30 traffic flows across a 14-city backbone after a fibre cut — the ET-08 problem, live in the console.',
-      chips: ['3 Q-bits per flow → 8 candidate paths', 'cost: latency + busiest link + loss', 'baseline: Dijkstra (OSPF-style)'] },
-    fleet: { title: 'Fleet delivery routing', desc: 'Two vans leave Infosys, Electronic City at 09:00 to serve 12 stops across Bengaluru, each with a deadline. Distances and times come from the real road network (OpenStreetMap).',
-      chips: ['4 Q-bits per stop → which van + visiting order', 'cost: drive time + 4× lateness', 'baseline: sweep + nearest-neighbour'] },
-    protein: { title: 'Protein folding', desc: 'Fold a chain on a 3D cubic lattice. Hydrophobic (H) residues want to bury themselves together — more H–H contacts means a lower, more stable energy.',
-      chips: ['3 Q-bits per residue → 6 lattice directions (3D)', 'cost: −(H–H contacts) + clash penalty', 'baseline: greedy chain growth'] },
-    drug: { title: 'Drug fragment design', desc: 'Pick one of 8 chemical groups at each of 6 positions on a benzene core: maximise pocket fit, stay drug-like, avoid toxic combinations.',
-      chips: ['3 Q-bits per site → 8 fragments', 'cost: pocket fit + clashes + toxicity + Lipinski', 'baseline: best fit at each site'] },
-    roster: { title: 'Hospital shift rostering', desc: 'Six nurses, seven days. Every day needs 2 morning, 1 evening and 1 night nurse, a senior on mornings and nights, and no night → morning turnarounds.',
-      chips: ['2 Q-bits per nurse-day → off / morning / evening / night', 'cost: coverage + seniority + rest + preferences', 'baseline: greedy day-by-day'] },
-  };
-
-  /* ---------------- views: real map (fleet) + 3D scenes ---------------- */
-  const VIEW = {}, q3d = new Promise(r => window.Q3D ? r() : addEventListener('q3d-ready', r, { once: true }));
-  function view(panel, kind, make) { const box = $(panel);
-    if (box.dataset.kind !== kind) { Object.keys(VIEW).filter(k => k.startsWith(panel + ':')).forEach(k => { const v = VIEW[k]; try { v.remove ? v.remove() : v.dispose && v.dispose(); } catch (e) {} delete VIEW[k]; });
-      box.innerHTML = ''; box.dataset.kind = kind; }
-    return VIEW[panel + ':' + kind] || (VIEW[panel + ':' + kind] = make(box)); }
-  const canvasIn = (box, Cls, hint) => { const c = document.createElement('canvas'); box.appendChild(c); const h = document.createElement('div'); h.className = 'hint'; h.textContent = hint || 'drag to rotate · scroll to zoom'; box.appendChild(h); return new Cls(c); };
-  const overlay = (box, html) => { let o = box.querySelector('.ov'); if (!o) { o = document.createElement('div'); o.className = 'ov'; o.style.cssText = 'position:absolute;left:10px;top:10px;max-width:70%;font:12px MonoV,monospace;color:var(--tx2);line-height:1.6;pointer-events:none;background:rgba(255,255,255,.9);border:1px solid var(--bd);border-radius:8px;padding:6px 9px;z-index:2'; box.appendChild(o); } o.innerHTML = html; };
-  /* fleet: MapLibre + OpenFreeMap tiles, roads from OSRM */
-  const RC = {};
-  async function road(coords) { const key = coords.map(c => c.map(v => v.toFixed(5)).join(',')).join(';'); if (RC[key]) return RC[key];
-    try { const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
-      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${key}?overview=full&geometries=geojson`, { signal: ctl.signal }).then(r => r.json()); RC[key] = r.routes[0].geometry.coordinates; }
-    catch (e) { RC[key] = coords; } return RC[key]; }
-  function makeMap(box) { const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0'; box.appendChild(d);
-    const map = new maplibregl.Map({ container: d, style: 'https://tiles.openfreemap.org/styles/positron', center: [77.62, 12.98], zoom: 10.1, pitch: 50, bearing: -14, attributionControl: { compact: true } });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right');
-    map._ready = new Promise((res, rej) => { map.on('load', res); setTimeout(() => rej(new Error('map timeout')), 7000); }); map._mk = []; return map; }
-  async function fleetViz(panel, r, which) {
-    if (!window.maplibregl) return fleetSvg(panel, r, which);
-    const map = view(panel, 'map', makeMap);
-    try { await map._ready; } catch (e) { const box = $(panel); box.dataset.kind = ''; return fleetSvg(panel, r, which); }
-    const P = r.places, res = r[which], cols = which === 'qiea' ? ['#12804F', '#2BB673'] : ['#56615B', '#E8641B'], late = new Set(res.late);
-    map._mk.forEach(m => m.remove()); map._mk = [];
-    const dep = document.createElement('div'); dep.className = 'mdepot'; dep.textContent = 'Infosys depot'; map._mk.push(new maplibregl.Marker({ element: dep }).setLngLat([P[0].lon, P[0].lat]).addTo(map));
-    for (let v = 0; v < 2; v++) { const rt = res.routes[v] || [], id = 'van' + v, coords = await road([0, ...rt, 0].map(i => [P[i].lon, P[i].lat])); if (S.cur !== 'fleet') return;
-      const data = n => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords.slice(0, Math.max(2, n)) } });
-      if (map.getSource(id)) map.getSource(id).setData(data(2)); else { map.addSource(id, { type: 'geojson', data: data(2) });
-        map.addLayer({ id: id + 'c', type: 'line', source: id, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': .9 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
-        map.addLayer({ id, type: 'line', source: id, paint: { 'line-color': cols[v], 'line-width': 4 }, layout: { 'line-cap': 'round', 'line-join': 'round' } }); }
-      map.setPaintProperty(id, 'line-color', cols[v]);
-      const o = { k: 0 }; gsap.to(o, { k: 1, duration: 1.6, delay: v * .3, ease: 'power2.inOut', onUpdate: () => map.getSource(id) && map.getSource(id).setData(data(Math.floor(coords.length * o.k))) });
-      rt.forEach((i, k) => { const p = P[i], e = document.createElement('div'); e.className = 'mstop' + (which === 'qiea' ? '' : ' c') + (late.has(p.name) ? ' late' : ''); e.textContent = k + 1;
-        e.title = `${p.name} · van ${v + 1} · stop ${k + 1}${p.due ? ' · due ' + p.due : ''}${late.has(p.name) ? ' · LATE' : ''}`; if (which === 'qiea' && v === 1) e.style.background = '#2BB673';
-        map._mk.push(new maplibregl.Marker({ element: e }).setLngLat([p.lon, p.lat]).setPopup(new maplibregl.Popup({ offset: 14, closeButton: false }).setText(e.title)).addTo(map));
-        gsap.from(e, { scale: 0, duration: .4, delay: .3 + k * .07 + v * .3, ease: 'back.out(2)' }); }); }
-    const b = new maplibregl.LngLatBounds(); P.forEach(p => b.extend([p.lon, p.lat])); map.fitBounds(b, { padding: { top: 72, bottom: 34, left: 34, right: 56 }, pitch: 50, bearing: -14, duration: 900 });
-    overlay($(panel), `${res.late.length ? `<span style="color:var(--bad)">late: ${res.late.join(', ')}</span>` : '<span style="color:var(--ok)">every deadline met</span>'} · back at ${res.finish}`); }
-  function fleetSvg(panel, r, which) { const box = $(panel); box.innerHTML = '<svg style="width:100%;height:100%"></svg>'; box.dataset.kind = 'svg'; fleetSvgDraw(box.firstChild, r, which); }
-  function fleetSvgDraw(svg, r, which) {
-    const [W, H] = size(svg), P = r.places, lats = P.map(p => p.lat), lons = P.map(p => p.lon), pad = 34;
-    const X = lon => pad + (lon - Math.min(...lons)) / (Math.max(...lons) - Math.min(...lons)) * (W - 2 * pad), Y = lat => pad + (Math.max(...lats) - lat) / (Math.max(...lats) - Math.min(...lats)) * (H - 2 * pad - 10);
-    const q = which === 'qiea', res = r[which], cols = q ? [css('--ac'), css('--ac2')] : [css('--tx2'), css('--mu')], late = new Set(res.late);
-    if (r.peak) P.forEach(p => { if (p.orr) el('circle', { cx: X(p.lon), cy: Y(p.lat), r: 17, fill: 'rgba(210,153,34,.10)', stroke: 'rgba(210,153,34,.35)', 'stroke-dasharray': '3 3' }, svg); });
-    res.routes.forEach((rt, v) => { const pts = [0, ...rt, 0].map(i => `${X(P[i].lon)},${Y(P[i].lat)}`).join(' ');
-      const pl = el('polyline', { points: pts, fill: 'none', stroke: cols[v], 'stroke-width': 2.6, 'stroke-linejoin': 'round', 'stroke-dasharray': v ? '7 5' : '' }, svg);
-      const len = pl.getTotalLength(); if (!v) { pl.style.strokeDasharray = `${len} ${len}`; gsap.fromTo(pl, { strokeDashoffset: len }, { strokeDashoffset: 0, duration: 1.4, ease: 'power2.inOut' }); }
-      else gsap.from(pl, { opacity: 0, duration: 1.2, delay: .4 });
-      rt.forEach((i, k) => { const p = P[i], g = el('g', {}, svg), x = X(p.lon), y = Y(p.lat), bad = late.has(p.name);
-        el('circle', { cx: x, cy: y, r: 10, fill: bad ? css('--bad') : css('--node'), stroke: bad ? css('--bad') : cols[v], 'stroke-width': 1.8 }, g);
-        el('text', { x, y: y + 3.6, 'text-anchor': 'middle', 'font-size': 9.5, 'font-weight': 700, fill: bad ? '#fff' : css('--tx'), 'font-family': 'MonoV' }, g).textContent = k + 1;
-        el('text', { x: x + 13, y: y + 4, 'font-size': 10.5, fill: bad ? css('--bad') : css('--tx2') }, g).textContent = p.name.split(',')[0] + (bad ? ' · late' : '');
-        gsap.from(g, { scale: 0, opacity: 0, svgOrigin: `${x} ${y}`, duration: .45, delay: .2 + k * .08 + v * .3, ease: 'back.out(2)' }); }); });
-    const d = P[0], x = X(d.lon), y = Y(d.lat); el('rect', { x: x - 9, y: y - 9, width: 18, height: 18, rx: 4, fill: css('--tx') }, svg);
-    el('text', { x: x + 14, y: y + 4, 'font-size': 11, 'font-weight': 650, fill: css('--tx') }, svg).textContent = 'Infosys depot';
-    el('text', { x: 12, y: H - 10, 'font-size': 11, fill: css('--mu') }, svg).textContent = `solid = van 1 · dashed = van 2${r.peak ? ' · amber ring = Outer Ring Road (peak traffic)' : ''}`;
+  /* ------------------------------------------------------------------ hub (#/cases) */
+  function hub(page) {
+    const grid = $('#hubGrid', page), tb = $('#cmpTable', page);
+    if (!grid || grid.dataset.built) return; grid.dataset.built = 1;
+    ORDER.forEach(n => { const d = D(n);
+      grid.append(h('a', { class: 'card spot hubc', href: `#/cases/${n}`, 'data-r': true, 'data-case': n }, [
+        h('div', { class: 'hk', html: `<span>0${d.n} · ${esc(d.tag)}</span><svg class="i"><use href="#i-arrow"/></svg>` }),
+        h('div', { class: 'hico', html: d.icon || '' }),
+        h('h3', { class: 'h3', text: d.title }), h('p', { text: d.sub }),
+        h('div', { class: 'hv', 'data-sum': n, html: '<span class="mut">loading result…</span>' })])); });
+    QK.SUMMARY.get().then(S => { if (!S) return; fillSummaries(document, S); table(tb, S); });
+  }
+  function fillSummaries(root, S) {
+    $$('[data-sum]', root).forEach(e => { const s = S[e.dataset.sum]; if (!s) return; const d = D(e.dataset.sum);
+      e.innerHTML = `<b>${esc(d.fmtSum(s.qiea))}</b><span>${esc(s.metric.replace(/ \(.*\)/, ''))}</span><em>vs ${esc(d.fmtSum(s.classical))} classical · ${esc(d.fmtSum(s.random))} random search</em>`; }); }
+  function table(tb, S) {
+    if (!tb) return; tb.innerHTML = '';
+    const space = v => { v = String(v); let m = v.match(/^10\^([\d.]+)$/); if (m) return `10<sup>${m[1]}</sup>`; m = v.match(/^([\d.]+)e\+?(\d+)$/); return m ? `${m[1]} × 10<sup>${+m[2]}</sup>` : esc(v); };
+    tb.append(h('tr', {}, ['Use case', 'Encoding', 'Search space', 'Metric', 'Classical', 'Random search', 'Q-Route', 'Time · evaluations'].map(t => h('th', { text: t }))));
+    ORDER.forEach(n => { const s = S[n], d = D(n); if (!s) return;
+      tb.append(h('tr', {}, [h('td', { html: `<a href="#/cases/${n}" class="tlink">${esc(s.title)}</a><small>vs ${esc(s.baseline)}</small>` }), h('td', { html: `${esc(s.items)}<small>${s.qbits} Q-bits (${s.bits} each)</small>` }),
+        h('td', { class: 'mono', html: space(s.space) }), h('td', { text: s.metric }),
+        h('td', { class: 'mono', text: d.fmtSum(s.classical) }), h('td', { class: 'mono wa', text: d.fmtSum(s.random) + (s.random_note ? ' *' : '') }),
+        h('td', { class: 'mono q', text: d.fmtSum(s.qiea) }), h('td', { class: 'mono', html: `${s.time_s.toFixed(2)} s<small>${nf(s.evals)} evals</small>` })])); });
+    const note = S.protein && S.protein.random_note ? `* Protein random search: ${S.protein.random_note}. ` : '';
+    const tn = (tb.closest('.tcard') || tb.parentElement).querySelector('.tnote'); if (tn) tn.textContent = `${note}${S._meta.note} Re-generated by ${S._meta.generated_by}.`;
   }
 
-  async function proteinViz(panel, r, which) { await q3d; const sc = view(panel, 'protein', b => canvasIn(b, Q3D.ProteinScene)); sc.setFold(r.seq, r[which].xyz, r[which].contacts, which);
-    overlay($(panel), `<span style="color:#E8641B">●</span> hydrophobic (H) &nbsp; <span style="color:#9aa59f">●</span> polar (P) &nbsp; <span style="color:#d4a000">- -</span> H–H contact (${r[which].contacts.length})`); }
-  async function drugViz(panel, r, which) { await q3d; const sc = view(panel, 'mol', b => canvasIn(b, Q3D.MoleculeScene)), res = r[which];
-    sc.setMolecule(Q3D.buildMolecule(res.frags), r.sites.map((t, k) => [t, k]));
-    overlay($(panel), `${res.frags.join('  ')}<br>logP ${res.logP} · tPSA ${res.tPSA} · tox alert ${res.tox}` + (which === 'qiea' && r.exhaustive.match ? `<br><span style="color:var(--ok)">✓ global optimum — all ${r.exhaustive.evals.toLocaleString()} combinations checked</span>` : '')); }
-  async function rosterViz(panel, r, which) { await q3d; const sc = view(panel, 'roster', b => canvasIn(b, Q3D.RosterScene)), res = r[which];
-    sc.setRoster(res.grid, r.nurses, r.days, r.seniors);
-    const iss = res.issues.slice(0, 3); overlay($(panel), (iss.length ? iss.map(t => `<span style="color:var(--bad)">● ${t}</span>`).join('<br>') : '<span style="color:var(--ok)">✓ no hard-rule problems</span>') + '<br><span style="color:#7cc79a">■</span> morning <span style="color:#f0a25a">■</span> evening <span style="color:#0b5e39">■</span> night ★ senior'); }
-  async function networkViz(panel, B, which, topo) { await q3d; const sc = view(panel, 'net', b => { const c = document.createElement('canvas'); b.appendChild(c); return new Q3D.NetworkScene(c, { which, interactive: true, intro: true, zoom: 0.55 }); });
-    if (!sc.T) sc.setTopology(Object.assign(JSON.parse(JSON.stringify(topo)), { failed: ['NY-PA'] }));
-    sc.setState({ util: B.scenarios.failure[which === 'qiea' ? 'util_qiea' : 'util_classical'] }); }
+  /* ------------------------------------------------------------------ deep page skeleton (built before reveals are registered) */
+  function build(page, name) {
+    leave(); const d = D(name); if (!d) return; page.innerHTML = ''; page.dataset.case = name;
+    const idx = ORDER.indexOf(name), prev = ORDER[(idx + 4) % 5], next = ORDER[(idx + 1) % 5];
+    const sec = (id, kids, cls = '') => h('section', { class: 'csec ' + cls, id: 'cs-' + id, 'data-sec': id }, kids);
+    const head = (eyebrow, title, mut, lead) => h('div', { class: 'sec-head' }, [h('span', { class: 'eyebrow', 'data-r': true, html: `<i></i>${esc(eyebrow)}` }),
+      h('h2', { class: 'h2', 'data-split': true, html: esc(title) + (mut ? ` <span class="mut">${esc(mut)}</span>` : '') }), lead ? h('p', { class: 'lead', 'data-r': true, html: lead }) : null]);
+    const hero = h('div', { class: 'cs-hero' }, [h('div', { class: 'wrap cs-hw' }, [
+      h('div', {}, [h('a', { class: 'crumb', href: '#/cases', 'data-h': true, html: '<svg class="i" style="transform:rotate(180deg)"><use href="#i-arrow"/></svg>All use cases' }),
+        h('span', { class: 'eyebrow', 'data-h': true, html: `<i></i>0${d.n} / 05 · ${esc(d.tag)}` }),
+        h('h1', { class: 'h1 cs-title', 'data-split': true, html: d.headline }),
+        h('p', { class: 'lead', 'data-h': true, text: d.lead }),
+        h('div', { class: 'ctas', 'data-h': true }, [h('button', { class: 'btn pri lg mag', type: 'button', onclick: () => scrollTo('lab'), html: 'Open the live lab <svg class="i arr"><use href="#i-arrow"/></svg>' }),
+          h('button', { class: 'btn lg mag', type: 'button', onclick: () => scrollTo('encoding'), text: 'How it is encoded' })])]),
+      h('div', { class: 'cs-res', 'data-h': true, id: 'csRes' }, [h('div', { class: 'mut', text: 'Loading the measured result…' })])])]);
+    const nav = h('nav', { class: 'cs-nav', id: 'csNav', 'aria-label': 'Sections' }, [h('div', { class: 'wrap' }, [h('b', { text: d.title }),
+      h('div', { class: 'cs-nl' }, SEC.map(([id, t]) => h('button', { type: 'button', 'data-go': id, onclick: () => scrollTo(id), text: t })))])]);
+    const problem = sec('problem', [h('div', { class: 'wrap' }, [head('The problem', d.problemTitle, d.problemMut),
+      h('div', { class: 'cs-prob' }, [h('div', { class: 'cs-ptext', 'data-r': true }, d.problem.map(p => h('p', { html: p }))),
+        h('div', { class: 'card cs-facts', 'data-r': true }, [h('div', { class: 'lab', html: '<span>This instance</span>' }), h('dl', { id: 'csFacts' })])]),
+      h('div', { class: 'cs-impact' }, d.impact.map(([k, v]) => h('div', { class: 'card spot', 'data-r': true }, [h('b', { text: k }), h('span', { text: v })])))])]);
+    const enc = sec('encoding', [h('div', { class: 'wrap' }, [head('Encoding', d.enc.title, d.enc.mut, d.enc.lead),
+      h('div', { class: 'card cs-enc', 'data-r': true }, [h('div', { id: 'csEnc' }), h('div', { class: 'cs-encn', html: d.enc.note })])])]);
+    const cost = sec('cost', [h('div', { class: 'wrap' }, [head('Cost function', 'One number per candidate.', 'Lower is better.', d.cost.lead),
+      h('div', { class: 'card cs-form', 'data-r': true, html: `<span class="lab"><span>Cost J</span></span><div class="eqn">${d.cost.formula}</div>` }),
+      h('div', { class: 'cs-terms' }, d.cost.terms.map(t => h('div', { class: 'card cs-term ' + t.kind, 'data-r': true }, [
+        h('div', { class: 'tk', html: `<i style="background:${t.color}"></i>${t.kind === 'reward' ? 'rewards' : 'penalises'}` }), h('b', { text: t.label }), h('p', { html: t.text })]))),
+      h('div', { class: 'card cs-break', 'data-r': true }, [h('div', { class: 'lab', html: '<span>Where the cost comes from, in the current lab run</span><b id="csBreakT"></b>' }), h('div', { id: 'csBreak', html: '<div class="help">Runs with the live lab below.</div>' })])])]);
+    const lab = sec('lab', [h('div', { class: 'wrap' }, [head('Live lab', d.labTitle || 'Change the problem. Re-run both.', null, d.labLead),
+      h('div', { class: 'cs-verdict', id: 'csVerdict', 'data-r': true, html: '<span class="mut">Running the first race…</span>' }),
+      h('div', { class: 'cs-lab', 'data-r': true }, [h('div', { class: 'cs-ctl', id: 'csCtl' }),
+        h('div', { class: 'cs-main' }, [h('div', { class: 'cs-vis', id: 'csVis' }), h('div', { class: 'cs-extra', id: 'csExtra' })])]),
+      h('div', { class: 'cs-mets', id: 'csMets', 'data-r': true }),
+      h('div', { class: 'cs-warn', id: 'csWarn' })])]);
+    const search = sec('search', [h('div', { class: 'wrap' }, [head('Inside the search', 'Watch the Q-bits make up their mind.', null,
+      `Every generation the population of ${d.popText || '16'} measures the register, scores each sample with J and rotates every Q-bit by 0.025π toward the best so far. The amber line is the control: the same sampler and the same number of evaluations, with the rotation gate switched off.`),
+      h('div', { class: 'cs-sg' }, [h('div', { class: 'cs-panel', 'data-r': true }, [h('div', { class: 'cs-ph', html: '<b>Convergence</b><span class="lg"><span><i class="q"></i>Q-Route best</span><span><i class="m"></i>population mean</span><span><i class="r"></i>random search</span><span><i class="b"></i>classical</span></span>' }), h('div', { id: 'csConv', class: 'cs-conv' })]),
+        h('div', { class: 'cs-panel light', 'data-r': true }, [h('div', { class: 'cs-ph', html: '<b>Best solution at this generation</b><span id="csFrameT" class="mono"></span>' }), h('div', { id: 'csFrame', class: 'cs-frame' })])]),
+      h('div', { class: 'cs-panel', 'data-r': true }, [h('div', { class: 'cs-ph', html: `<b>Q-bit register · P(1) per Q-bit</b><span class="lg"><span><i style="background:${QK.pColor(0)}"></i>0</span><span><i style="background:${QK.pColor(.5)}"></i>superposed</span><span><i style="background:${QK.pColor(1)}"></i>1</span></span>` }),
+        h('div', { id: 'csHeat', class: 'cs-heat' }), h('div', { id: 'csReplay', class: 'replay' })]),
+      h('div', { class: 'cs-sfoot', id: 'csSFoot' })])], 'dark');
+    const explain = sec('explain', [h('div', { class: 'wrap' }, [head('Explain', 'Why did it win?', 'In plain English.',
+      'The summary is written by the code from the measured numbers. The button asks the LLM to explain the same facts; with no API key the offline explainer answers instead. The LLM never chooses the answer.'),
+      h('div', { class: 'cs-exg' }, [h('div', { class: 'card cs-ex', 'data-r': true }, [h('div', { class: 'lab', html: '<span>Explanation</span><span class="src" id="csSrc">summary</span>' }), h('div', { id: 'csExp', class: 'cs-ext mut', text: 'Run the lab to get a result.' }),
+        h('div', { class: 'cs-exb' }, [h('button', { class: 'btn ac', id: 'csExpBtn', type: 'button', html: '<svg class="i" style="width:16px;height:16px"><use href="#i-enter"/></svg>Explain this result' }),
+          h('button', { class: 'btn', id: 'csJson', type: 'button', text: 'Export JSON' }), h('button', { class: 'btn', id: 'csCsv', type: 'button', text: 'Export CSV' })])]),
+        h('div', { class: 'card cs-honest', 'data-r': true }, [h('b', { text: 'Honest scale' }), h('p', { html: d.honest })])])])]);
+    const foot = h('div', { class: 'wrap cs-pn' }, [h('a', { class: 'card spot', href: `#/cases/${prev}`, html: `<span>← Previous</span><b>${esc(D(prev).title)}</b>` }),
+      h('a', { class: 'card spot', href: `#/cases/${next}`, html: `<span>Next →</span><b>${esc(D(next).title)}</b>` })]);
+    page.append(hero, nav, problem, enc, cost, lab, search, explain, foot,
+      h('footer', {}, [h('div', { class: 'wrap' }, [h('span', { text: `Q-Route Engine · ${d.title}` }), h('a', { href: '#/cases', class: 'mut', text: 'All use cases →' })])]));
+  }
 
-  /* ---------------- metrics + text ---------------- */
-  function metrics(name, r) { const c = r.classical, q = r.qiea;
-    if (name === 'fleet') return [['Distance', c.km, q.km, ' km'], ['Late minutes', c.late_min, q.late_min, ' min'], ['Driving time', c.drive_min, q.drive_min, ' min']];
-    if (name === 'protein') return [['H–H contacts (higher is better)', c.contacts.length, q.contacts.length, '', true], ['Energy (lower is better)', c.energy, q.energy, '']];
-    if (name === 'drug') return [['Score (lower is better)', c.score, q.score, ''], ['Toxicity alert', c.tox, q.tox, ''], ['Drug-likeness (higher is better)', c.desirability, q.desirability, '', true]];
-    if (name === 'roster') return [['Hard rule breaks', c.gaps + c.rest + c.over, q.gaps + q.rest + q.over, ''], ['Preference misses', c.pref, q.pref, '']];
-    return []; }
-  function headline(name, r) { const c = r.classical, q = r.qiea;
-    if (name === 'fleet') return [`${c.km} km · ${c.late.length ? c.late.length + ' late' : 'on time'}`, `${q.km} km · ${q.late.length ? q.late.length + ' late' : 'all on time'}`];
-    if (name === 'protein') return [`${c.contacts.length} H–H contacts`, `${q.contacts.length} H–H contacts`];
-    if (name === 'drug') return [`score ${c.score}`, `score ${q.score}`];
-    if (name === 'roster') return [`${c.gaps + c.rest + c.over} rule breaks`, `${q.gaps + q.rest + q.over} rule breaks`];
-    return ['', '']; }
-  function bars(name, r) { const box = $('cBars'); box.innerHTML = '';
-    metrics(name, r).forEach(([k, a, b, u, hi]) => { const mx = Math.max(Math.abs(a), Math.abs(b), 1e-6), better = hi ? b >= a : b <= a, row = document.createElement('div'); row.className = 'cbar';
-      row.innerHTML = `<div class="lab">${k}<b class="${better ? 'ok' : 'no'}">${better ? 'Q-Route wins' : 'classical wins'}</b></div>
-        <div class="br"><span>Classical</span><div class="tr"><i style="background:var(--mu)"></i></div><span class="v">${a}${u}</span></div>
-        <div class="br"><span>Q-Route</span><div class="tr"><i style="background:var(--ac)"></i></div><span class="v">${b}${u}</span></div>`;
-      box.appendChild(row); const is = row.querySelectorAll('.tr i');
-      gsap.to(is[0], { width: Math.abs(a) / mx * 100 + '%', duration: 1, ease: 'expo.out' }); gsap.to(is[1], { width: Math.abs(b) / mx * 100 + '%', duration: 1, ease: 'expo.out', delay: .1 }); });
-    gsap.from('#cBars .cbar', { opacity: 0, y: 10, stagger: .07, duration: .5 }); }
-  async function explain(name) { const e = $('cExp'); e.className = 'mut'; e.textContent = 'Writing the explanation…';
-    const r = await api(`/api/domain/${name}/explain`); if (S.cur !== name) return; e.className = ''; $('cSrc').className = 'src' + (r.source === 'offline' ? '' : ' llm'); $('cSrc').textContent = r.source === 'offline' ? 'offline explainer' : r.source;
-    e.textContent = ''; for (const w of r.text.split(/(\s+)/)) { if (/^\s+$/.test(w)) { e.append(w); continue; } const s = document.createElement('span'); s.className = 'w'; s.textContent = w; e.append(s); await new Promise(z => setTimeout(z, 14)); } }
-
-  /* ---------------- flow ---------------- */
-  const VIZ = { fleet: fleetViz, protein: proteinViz, drug: drugViz, roster: rosterViz };
-  function controls(name) { const c = $('cCtl');
-    if (name === 'network') c.innerHTML = '<a class="btn ac" href="#/demo">Open the live console →</a>';
-    else if (name === 'fleet') c.innerHTML = `<label class="switch" style="margin:0"><input type="checkbox" id="cPeak" ${S.peak ? 'checked' : ''}><i></i>Peak-hour traffic</label><button class="btn pri" id="cRun">Re-run</button>`;
-    else if (name === 'protein') c.innerHTML = `<select id="cSeq" style="width:auto">${['S1-20', 'S2-24', 'S3-36'].map(k => `<option ${k === S.seq ? 'selected' : ''}>${k}</option>`).join('')}</select><button class="btn pri" id="cRun">Re-run</button>`;
-    else c.innerHTML = `<button class="btn pri" id="cRun">Re-run (new seed)</button>`;
-    const run = $('cRun'); if (run) run.onclick = () => { S.seed++; solve(name); };
-    if ($('cPeak')) $('cPeak').onchange = e => { S.peak = e.target.checked; solve(name); };
-    if ($('cSeq')) $('cSeq').onchange = e => { S.seq = e.target.value; solve(name); }; }
-  async function solve(name) {
-    if (S.busy) return; S.busy = true; const cfg = CFG[name];
-    $('cMetC').textContent = '…'; $('cMetQ').textContent = 'racing…'; gsap.to('#cvC, #cvQ', { opacity: .35, duration: .2 });
+  /* ------------------------------------------------------------------ mount: wire the lab, first run */
+  async function mount(page, name, sec) {
+    const d = D(name); if (!d) return;
+    const ctx = CUR = { name, d, page, r: null, busy: false, alive: true, ctl: $('#csCtl'), vis: $('#csVis'), extra: $('#csExtra'), run, toast: QK.toast, meta: null };
+    navSpy();
+    QK.SUMMARY.get().then(S => { if (S && S[name] && CUR === ctx) heroCard(d, S[name]); });
+    const meta = ctx.meta = (await QK.META.get())[name];
+    if (CUR !== ctx) return;
+    facts(d.facts(meta, null));
+    const encBox = $('#csEnc'); ctx.enc = QK.encoding(encBox, { bits: d.enc.bits, bitLabels: d.enc.bitLabels, rows: d.enc.rows(meta), decode: (v, k) => d.enc.decode(v, k, meta) });
+    $('#csExpBtn').onclick = () => explainLLM(ctx); $('#csJson').onclick = () => exportJSON(ctx); $('#csCsv').onclick = () => exportCSV(ctx);
+    await d.init(ctx);
+    if (sec) setTimeout(() => scrollTo(sec, true), 380);
+    run();
+  }
+  async function run(extra) {
+    const ctx = CUR; if (!ctx || ctx.busy) { if (ctx) ctx.queued = true; return; }
+    ctx.busy = true; ctx.queued = false; const d = ctx.d, body = Object.assign(d.request(ctx), { control: true, trace: true }, extra || {});
+    ctx.vis.classList.add('busy'); setStatus(ctx, 'racing');
     try {
-      if (name === 'network') { const B = await fetch('/api/benchmark').then(r => r.json()); const F = B.scenarios.failure;
-        const topo = (await api('/api/scenario', { topo: 'nsfnet', surge: .5 })).topo;
-        $('cBase').textContent = '· Dijkstra'; gsap.to('#cvC, #cvQ', { opacity: 1, duration: .3 }); networkViz('cvC', B, 'classical', topo); networkViz('cvQ', B, 'qiea', topo);
-        $('cMetC').innerHTML = `<span class="no">${F.classical.dropped_gbps.toFixed(2)} Gbps lost</span> · ${Math.round(F.classical.mlu * 100)}%`; $('cMetQ').innerHTML = `<span class="ok">${F.qiea.dropped_gbps.toFixed(2)} Gbps lost</span> · ${Math.round(F.qiea.mlu * 100)}%`;
-        const r = { classical: {}, qiea: {} }; $('cBars').innerHTML = ''; [['Traffic lost (Gbps)', F.classical.dropped_gbps, F.qiea.dropped_gbps], ['Busiest link (%)', Math.round(F.classical.mlu * 100), Math.round(F.qiea.mlu * 100)]].forEach(([k, a, b]) => {
-          const row = document.createElement('div'); row.className = 'cbar'; row.innerHTML = `<div class="lab">${k}<b class="ok">Q-Route wins</b></div><div class="br"><span>Classical</span><div class="tr"><i style="background:var(--mu)"></i></div><span class="v">${(+a).toFixed(a < 10 ? 2 : 0)}</span></div><div class="br"><span>Q-Route</span><div class="tr"><i style="background:var(--ac)"></i></div><span class="v">${(+b).toFixed(b < 10 ? 2 : 0)}</span></div>`;
-          $('cBars').appendChild(row); const is = row.querySelectorAll('.tr i'), mx = Math.max(a, b); gsap.to(is[0], { width: a / mx * 100 + '%', duration: 1, ease: 'expo.out' }); gsap.to(is[1], { width: b / mx * 100 + '%', duration: 1, ease: 'expo.out' }); });
-        $('cSrc').className = 'src'; $('cSrc').textContent = 'benchmark'; $('cExp').className = ''; $('cExp').textContent = `Under a +50% surge with the NY–PA fibre cut, Dijkstra overloads two links and drops ${F.classical.dropped_gbps.toFixed(2)} Gbps. The same engine re-plans all 30 flows in ${F.qiea_time_s.toFixed(2)} s with zero loss. Try it yourself in the live console.`;
-        $('cSpace').textContent = '10²⁷'; return; }
-      const r = await api(`/api/domain/${name}`, { seed: S.seed, peak: S.peak, seq: S.seq }); if (S.cur !== name) return; S.res[name] = r;
-      gsap.to('#cvC, #cvQ', { opacity: 1, duration: .3 }); $('cBase').textContent = '· ' + r.baseline; $('cSpace').textContent = r.space;
-      VIZ[name]('cvC', r, 'classical'); VIZ[name]('cvQ', r, 'qiea');
-      const [hc, hq] = headline(name, r); $('cMetC').textContent = hc; $('cMetQ').textContent = `${hq} · ${r.qiea.time_s.toFixed(2)} s`;
-      bars(name, r); explain(name);
-    } finally { S.busy = false; } }
-  function select(name) {
-    S.cur = name; const cfg = CFG[name];
-    document.querySelectorAll('#ctabs button').forEach(b => b.classList.toggle('on', b.dataset.c === name));
-    const b = document.querySelector(`#ctabs button[data-c="${name}"]`); gsap.to('#cpill', { x: b.offsetLeft, y: b.offsetTop - 6, width: b.offsetWidth, height: b.offsetHeight, duration: .5, ease: 'expo.out' });
-    gsap.timeline().to('#case .chead, #case .cvs, #case .cfoot', { opacity: 0, y: 10, duration: .18, stagger: .03 }).add(() => {
-      $('cTitle').textContent = cfg.title; $('cDesc').textContent = cfg.desc;
-      $('cChips').innerHTML = cfg.chips.map(t => `<span class="tagc">${t}</span>`).join('') + '<span class="tagc">search space <b id="cSpace" style="color:var(--tx)">…</b></span>';
-      controls(name); solve(name);
-    }).to('#case .chead, #case .cvs, #case .cfoot', { opacity: 1, y: 0, duration: .45, stagger: .06, ease: 'expo.out' }); }
-  window.QCases = {
-    mount() { document.querySelectorAll('#ctabs button').forEach(b => b.onclick = () => select(b.dataset.c));
-      const want = window.__case || 'fleet'; window.__case = null; requestAnimationFrame(() => select(want)); },
-  };
+      const r = await api(d.endpoint, body); if (CUR !== ctx) return;
+      if (r.error) { setStatus(ctx, 'error', r.error); QK.toast(r.error, 'var(--bad)'); return; }
+      ctx.r = r; ctx.body = body; ctx.vis.classList.remove('busy');
+      await d.render(r, ctx);
+      verdict(ctx); QK.metrics($('#csMets'), ...(() => { const m = d.metrics(r, ctx); return [m.rows, m.foot]; })());
+      breakdown(ctx); search(ctx); facts(d.facts(ctx.meta, r)); summary(ctx);
+      const w = (r.warnings || []).concat(r.unroutable && r.unroutable.length ? [`${r.unroutable.length} flow(s) have no path left after the cuts and are left out.`] : []);
+      $('#csWarn').innerHTML = w.map(t => `<div class="vd wa">⚠ ${esc(t)}</div>`).join('');
+      setStatus(ctx, 'done');
+    } catch (e) { if (CUR === ctx) { setStatus(ctx, 'error', e.message); QK.toast('Request failed: ' + e.message, 'var(--bad)'); } }
+    finally { if (CUR === ctx) { ctx.busy = false; ctx.vis.classList.remove('busy'); if (ctx.queued) run(); } }
+  }
+  function setStatus(ctx, st, msg) { const b = $('#csRun'); if (!b) return; b.disabled = st === 'racing';
+    b.innerHTML = st === 'racing' ? '<span class="spin"></span>Racing…' : '<svg class="i" style="fill:currentColor;stroke:none"><use href="#i-play"/></svg>Run both';
+    const s = $('#csStat'); if (s) s.innerHTML = st === 'error' ? `<span class="no">✕ ${esc(msg)}</span>` : st === 'done' && ctx.r ? `last race: Q-Route ${ms(ctx.r.qiea.time_s)} · ${nf(ctx.r.evals)} candidates scored` : st === 'racing' ? 'running Q-Route, the classical baseline and the random-search control…' : ''; }
+
+  function heroCard(d, s) { const box = $('#csRes'); if (!box) return; const f = d.fmtSum, hi = /higher/.test(s.metric);
+    const vals = [['Classical', s.classical, C.classical, s.baseline], ['Random search', s.random, C.random, s.random_note || 'same budget, rotation off'], ['Q-Route', s.qiea, C.qiea, `${s.time_s.toFixed(2)} s · ${nf(s.evals)} evaluations`]];
+    const mx = Math.max(...vals.map(v => Math.abs(v[1])), 1e-9);
+    box.innerHTML = ''; box.append(h('div', { class: 'lab', html: `<span>${esc(s.metric)}</span><span class="mut">${hi ? 'higher is better' : 'lower is better'}</span>` }),
+      ...vals.map(([k, v, c, sub]) => h('div', { class: 'rr2' }, [h('div', { class: 'rk', html: `<i style="background:${c}"></i>${esc(k)}` }), h('div', { class: 'rb' }, [h('i', { style: `background:${c};width:0`, 'data-w': Math.max(2, Math.abs(v) / mx * 100) })]),
+        h('b', { class: 'mono', text: f(v) }), h('small', { text: sub })])),
+      h('div', { class: 'help', text: `Default instance: ${s.scenario}. Measured by cases_bench.py, seed 0.` }));
+    $$('.rb i', box).forEach((e, i) => gsap.to(e, { width: e.dataset.w + '%', duration: 1.2, delay: .5 + i * .12, ease: 'expo.out' })); }
+  function facts(rows) { const dl = $('#csFacts'); if (!dl) return; dl.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join(''); }
+  function verdict(ctx) { const v = ctx.d.verdict(ctx.r, ctx), box = $('#csVerdict');
+    box.innerHTML = `<span class="vt">${v}</span><span class="vs"><span><i style="background:${C.classical}"></i>classical</span><span><i style="background:${C.random}"></i>random search</span><span><i style="background:${C.qiea}"></i>Q-Route</span></span>`;
+    gsap.from(box.firstChild, { opacity: 0, y: 6, duration: .4 }); }
+  function breakdown(ctx) { const r = ctx.r, d = ctx.d, tot = x => d.total ? d.total(x) : Object.values(x.terms).reduce((a, b) => a + (+b || 0), 0), sols = [{ name: 'Classical', color: C.classical, terms: r.classical.terms, total: tot(r.classical) }];
+    if (r.random) sols.push({ name: 'Random search', color: C.random, terms: r.random.terms, total: tot(r.random) });
+    sols.push({ name: 'Q-Route', color: C.qiea, terms: r.qiea.terms, total: tot(r.qiea) });
+    QK.costBars($('#csBreak'), sols, d.cost.terms.map(t => ({ key: t.key, label: t.label, color: t.color })));
+    $('#csBreakT').textContent = d.breakNote ? d.breakNote(r) : ''; }
+  function summary(ctx) { const e = $('#csExp'); e.className = 'cs-ext'; e.textContent = ctx.r.summary || ''; const s = $('#csSrc'); s.className = 'src'; s.textContent = 'summary from the code'; }
+
+  /* ------------------------------------------------------------------ inside the search: convergence + heatmap + replay */
+  function search(ctx) {
+    const r = ctx.r, d = ctx.d, S = r.search; if (!S || !S.snaps) return;
+    if (ctx.rep) ctx.rep.stop();
+    const fv = ctx.frameV = d.frameView($('#csFrame'), r, ctx);
+    const setF = g => { const f = QK.frameAt(S.improvements, g); if (f && fv) fv.set(f, g); $('#csFrameT').textContent = f ? `gen ${f.gen} · J ${nf(f.cost, Math.abs(f.cost) < 100 ? 2 : 1)}` : ''; };
+    const conv = ctx.conv = QK.convergence($('#csConv'), S, { fmt: d.convFmt, ylabel: d.ylabel, baseName: d.baseShort,
+      onHover: g => { conv.setCursor(g); }, onPick: g => { const i = S.snap_gens.findIndex(x => x >= g); ctx.rep.stop(); ctx.rep.set(i < 0 ? S.snaps.length - 1 : i); } });
+    const heat = ctx.heat = QK.heatmap($('#csHeat'), S.snaps, { bitLabels: d.heat.bitLabels, itemLabel: i => d.heat.itemLabel(r, i, ctx) });
+    ctx.rep = QK.replay($('#csReplay'), S, { onFrame: (i, g) => { heat.set(i); conv.setCursor(g); setF(g); } });
+    heat.set(S.snaps.length - 1); setF(S.gens); conv.setCursor(null);
+    $('#csConv').onpointerleave = () => conv.setCursor(ctx.rep.playing() || ctx.rep.idx() < S.snaps.length - 1 ? ctx.rep.gen() : null);
+    const nT = (S.tunnels || []).length, first = S.improvements && S.improvements.length ? S.improvements[S.improvements.length - 1].gen : 0;
+    $('#csSFoot').innerHTML = [['θ starts at', S.theta0 + ' (P = ½)'], ['rotation step', S.dtheta], ['θ clamped to', S.clamp], ['population × generations', `${S.pop} × ${S.gens}${d.runsText ? ' ' + d.runsText(r) : ''}`],
+      ['evaluations', nf(S.evals)], ['last improvement', `gen ${first}`], ['tunnelling events', `${nT} (orange ticks)`], ['tunnelling rule', S.tunnel]]
+      .map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+    if (!ctx.autoplayed) { ctx.autoplayed = true; ScrollTrigger.create({ trigger: '#csHeat', start: 'top 75%', once: true, onEnter: () => { if (CUR === ctx && ctx.rep && !ctx.rep.playing()) ctx.rep.play(); } }); }
+  }
+
+  /* ------------------------------------------------------------------ explain + export */
+  async function explainLLM(ctx) { if (!ctx.r) return; const e = $('#csExp'), s = $('#csSrc'), b = $('#csExpBtn'); e.className = 'cs-ext mut'; e.textContent = 'Asking the explainer…'; b.disabled = true;
+    try { const r = await api(ctx.d.explain, { facts: ctx.r.facts, summary: ctx.r.summary }); if (CUR !== ctx) return;
+      s.className = 'src' + (r.source === 'offline' ? '' : ' llm'); s.textContent = r.source === 'offline' ? 'offline explainer · no API key' : r.source; e.className = 'cs-ext'; await QK.stream(e, r.text); }
+    catch (err) { e.textContent = 'Explain failed: ' + err.message; } finally { b.disabled = false; } }
+  function stamp() { return new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-'); }
+  function exportJSON(ctx) { if (!ctx.r) return; QK.download(`qroute-${ctx.name}-${stamp()}.json`, JSON.stringify({ request: ctx.body, result: ctx.r }, null, 1)); QK.toast('Exported the full result as JSON'); }
+  function exportCSV(ctx) { if (!ctx.r) return; QK.download(`qroute-${ctx.name}-${stamp()}.csv`, QK.csv(ctx.d.csv(ctx.r, ctx)), 'text/csv'); QK.toast('Exported the result table as CSV'); }
+
+  /* ------------------------------------------------------------------ section nav */
+  function scrollTo(id, instant) { const t = document.getElementById('cs-' + id); if (!t) return; const y = t.getBoundingClientRect().top + scrollY - 118;
+    window.scrollTo({ top: y, behavior: instant ? 'auto' : 'smooth' }); const nm = CUR && CUR.name; if (nm) history.replaceState(null, '', `#/cases/${nm}/${id}`); }
+  function navSpy() { SEC.forEach(([id]) => ScrollTrigger.create({ trigger: '#cs-' + id, start: 'top 55%', end: 'bottom 55%', onToggle: s => { if (s.isActive) $$('#csNav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === id)); } }));
+    ScrollTrigger.create({ trigger: '#csNav', start: 'top top+=64', end: 99999, onToggle: s => $('#csNav').classList.toggle('stuck', s.isActive) }); }
+  function leave() { if (!CUR) return; CUR.alive = false; if (CUR.rep) CUR.rep.stop(); if (CUR.enc) CUR.enc.kill(); try { CUR.d.leave && CUR.d.leave(CUR); } catch (e) {} QK.tip(null); CUR = null; }
+
+  window.QCases = { hub, build, mount, leave, scrollTo, run, title: n => D(n) ? D(n).title : 'Use cases', ORDER, cur: () => CUR, fillSummaries, table };
 })();

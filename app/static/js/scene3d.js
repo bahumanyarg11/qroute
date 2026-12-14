@@ -26,7 +26,7 @@ class Base {
   constructor(canvas, { autoRotate = false, camera = [0, 8, 10], fov = 35, interactive = true, shadow = true } = {}) {
     this.canvas = canvas; this.R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.R.setPixelRatio(Math.min(2, devicePixelRatio)); this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.0;
-    this.R.shadowMap.enabled = shadow; this.R.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.R.shadowMap.enabled = shadow; this.R.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); const pm = new THREE.PMREMGenerator(this.R); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     this.cam = new THREE.PerspectiveCamera(fov, 1, 0.05, 200); this.cam.position.set(...camera);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe5df, 0.9));
@@ -35,12 +35,12 @@ class Base {
     if (shadow) { const g = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.12 })); g.rotation.x = -Math.PI / 2; g.position.y = -0.01; g.receiveShadow = true; this.scene.add(g); }
     this.ctl = new OrbitControls(this.cam, canvas); this.ctl.enableDamping = true; this.ctl.dampingFactor = 0.08; this.ctl.enablePan = false;
     this.ctl.autoRotate = autoRotate; this.ctl.autoRotateSpeed = 0.6; this.ctl.enabled = interactive; this.ctl.maxPolarAngle = Math.PI * 0.47;
-    this.clock = new THREE.Clock(); this.alive = true; this.visible = true; this.tickers = [];
+    this.clock = new THREE.Timer(); this.alive = true; this.visible = true; this.tickers = [];
     const ro = new ResizeObserver(() => this.resize()); ro.observe(canvas.parentElement); this.ro = ro; this.resize();
     const io = new IntersectionObserver(es => { this.visible = es[0].isIntersecting; }); io.observe(canvas); this.io = io;
     const loop = () => { if (!this.alive) return; requestAnimationFrame(loop); this.step(); }; loop();
   }
-  step() { if (!this.visible) return; const dt = Math.min(0.05, this.clock.getDelta()); this.ctl.update(); this.tickers.forEach(f => f(dt, this.clock.elapsedTime)); this.R.render(this.scene, this.cam); }
+  step() { if (!this.visible) return; this.clock.update(); const dt = Math.min(0.05, this.clock.getDelta()); this.ctl.update(); const el = this.clock.getElapsed(); this.tickers.forEach(f => f(dt, el)); this.R.render(this.scene, this.cam); }
   resize() { const p = this.canvas.parentElement, w = Math.max(50, p.clientWidth), h = Math.max(50, p.clientHeight); this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this._fit) this.fit(...this._fit); }
   fit(box, k = 1) { this._fit = [box, k]; const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2, vf = this.cam.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * this.cam.aspect);
     const d = r * k / Math.sin(Math.min(vf, hf) / 2), dir = this.cam.position.clone().sub(this.ctl.target).normalize(), tp = this.topPad || 0;
@@ -51,7 +51,7 @@ class Base {
     const dist = this.ctl.autoRotate ? Math.max(d, need) : need; this.cam.position.copy(c).addScaledVector(dir, dist); this.cam.lookAt(c);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.cam.quaternion).multiplyScalar(tp * dist * Math.tan(vf / 2));
     this.ctl.target.copy(c).add(up); this.cam.position.add(up); this.ctl.update(); }
-  dispose() { this.alive = false; this.ro.disconnect(); this.io.disconnect(); this.R.dispose(); }
+  dispose() { this.alive = false; this.ro.disconnect(); this.io.disconnect(); this.ctl.dispose(); this.R.dispose(); try { this.R.forceContextLoss(); } catch (e) {} }
 }
 
 /* -------------------------------------------------------------------------------- network */
@@ -132,22 +132,38 @@ export class NetworkScene extends Base {
 
 /* -------------------------------------------------------------------------------- protein (PyMOL-style) */
 export class ProteinScene extends Base {
-  constructor(canvas, o = {}) { super(canvas, { camera: [6, 5, 9], autoRotate: true, shadow: false }); this.ctl.maxPolarAngle = Math.PI; this.ctl.autoRotateSpeed = 1.1; this.root = new THREE.Group(); this.scene.add(this.root); this.o = o; }
-  setFold(seq, xyz, contacts, accent = 'qiea') {
-    this.root.clear(); const P = xyz.map(p => new THREE.Vector3(p[0], p[1], p[2]).multiplyScalar(1.0)), c = new THREE.Box3().setFromPoints(P).getCenter(new THREE.Vector3()); P.forEach(p => p.sub(c));
-    const curve = new THREE.CatmullRomCurve3(P, false, 'centripetal', 0.5);
-    const tubeMat = new THREE.MeshStandardMaterial({ color: accent === 'qiea' ? 0x3f8f6a : 0x8a948e, roughness: 0.35, metalness: 0.05 });
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, P.length * 12, 0.13, 14), tubeMat); this.root.add(tube);
-    const total = tube.geometry.index.count; tube.geometry.setDrawRange(0, 0);
-    const hM = new THREE.MeshStandardMaterial({ color: 0xe8641b, roughness: 0.3, metalness: 0.05 }), pM = new THREE.MeshStandardMaterial({ color: 0xe9eee9, roughness: 0.35, metalness: 0.02 }), sg = new THREE.SphereGeometry(0.3, 32, 24);
-    const balls = P.map((p, i) => { const m = new THREE.Mesh(sg, seq[i] === 'H' ? hM : pM); m.position.copy(p); m.scale.setScalar(0.001); this.root.add(m); return m; });
-    const dl = new THREE.LineDashedMaterial({ color: 0xd4a000, dashSize: 0.12, gapSize: 0.09, transparent: true, opacity: 0 });
-    contacts.forEach(([i, j]) => { const g = new THREE.BufferGeometry().setFromPoints([P[i], P[j]]); const l = new THREE.Line(g, dl); l.computeLineDistances(); this.root.add(l); });
-    const ends = [label('N', { size: 36 }), label('C', { size: 36 })]; ends[0].position.copy(P[0]).add(new THREE.Vector3(0, 0.6, 0)); ends[1].position.copy(P[P.length - 1]).add(new THREE.Vector3(0, 0.6, 0)); ends.forEach(e => this.root.add(e));
-    const g = window.gsap; if (g) { const o = { k: 0 }; g.to(o, { k: 1, duration: 1.6, ease: 'power2.inOut', onUpdate: () => tube.geometry.setDrawRange(0, Math.floor(total * o.k) - (Math.floor(total * o.k) % 3)) });
-      balls.forEach((b, i) => g.to(b.scale, { x: 1, y: 1, z: 1, duration: 0.35, delay: (i / balls.length) * 1.5, ease: 'back.out(2)' })); g.to(dl, { opacity: 1, duration: 0.6, delay: 1.6 }); }
-    else { tube.geometry.setDrawRange(0, total); balls.forEach(b => b.scale.setScalar(1)); dl.opacity = 1; }
-    this.fit(new THREE.Box3().setFromObject(this.root), 0.95);
+  constructor(canvas, o = {}) { super(canvas, { camera: [6, 5, 9], autoRotate: o.autoRotate !== false, shadow: false }); this.topPad = o.topPad == null ? 0.1 : o.topPad; this.ctl.maxPolarAngle = Math.PI; this.ctl.autoRotateSpeed = 1.1; this.root = new THREE.Group(); this.scene.add(this.root); this.o = o;
+    this.sg = new THREE.SphereGeometry(0.3, 32, 24); this.hM = new THREE.MeshStandardMaterial({ color: 0xe8641b, roughness: 0.3, metalness: 0.05 }); this.pM = new THREE.MeshStandardMaterial({ color: 0xe9eee9, roughness: 0.35, metalness: 0.02 });
+    this.cM = new THREE.MeshStandardMaterial({ color: 0xd9480f, roughness: 0.4, emissive: 0xd9480f, emissiveIntensity: 0.4 }); }
+  centred(xyz) { const P = xyz.map(p => new THREE.Vector3(p[0], p[1], p[2])), c = new THREE.Box3().setFromPoints(P).getCenter(new THREE.Vector3()); P.forEach(p => p.sub(c)); return P; }
+  tubeGeo(P) { return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P, false, 'centripetal', 0.5), P.length * 12, 0.13, 14); }
+  drawContacts(P, contacts) { if (this.lines) { this.root.remove(this.lines); this.lines.traverse(o => o.geometry && o.geometry.dispose()); } const g = new THREE.Group(); this.lines = g; this.root.add(g);
+    contacts.forEach(([i, j]) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([P[i], P[j]]), this.dl); l.computeLineDistances(); g.add(l); }); }
+  clashes(P) { const seen = new Map(); this.balls.forEach((b, i) => { const k = P[i].toArray().map(v => Math.round(v)).join(','); b.material = seen.has(k) ? this.cM : (this.seq[i] === 'H' ? this.hM : this.pM); seen.set(k, i); }); }
+  setFold(seq, xyz, contacts, accent = 'qiea', opt = {}) {
+    this.root.clear(); this.lines = null; this.seq = seq; this.accent = accent; const P = this.centred(xyz); this.P = P;
+    const tube = this.tube = new THREE.Mesh(this.tubeGeo(P), new THREE.MeshStandardMaterial({ color: accent === 'qiea' ? 0x3f8f6a : 0x8a948e, roughness: 0.35, metalness: 0.05 })); this.root.add(tube);
+    const total = tube.geometry.index.count;
+    const balls = this.balls = P.map((p, i) => { const m = new THREE.Mesh(this.sg, seq[i] === 'H' ? this.hM : this.pM); m.position.copy(p); this.root.add(m); return m; });
+    this.dl = new THREE.LineDashedMaterial({ color: 0xd4a000, dashSize: 0.12, gapSize: 0.09, transparent: true, opacity: 0 }); this.drawContacts(P, contacts); this.clashes(P);
+    const ends = this.ends = [label('N', { size: 36 }), label('C', { size: 36 })]; ends[0].position.copy(P[0]).add(new THREE.Vector3(0, 0.6, 0)); ends[1].position.copy(P[P.length - 1]).add(new THREE.Vector3(0, 0.6, 0)); ends.forEach(e => this.root.add(e));
+    const g = window.gsap; if (g && !opt.instant) { tube.geometry.setDrawRange(0, 0); balls.forEach(b => b.scale.setScalar(0.001)); const o = { k: 0 };
+      g.to(o, { k: 1, duration: 1.6, ease: 'power2.inOut', onUpdate: () => tube.geometry.setDrawRange(0, Math.floor(total * o.k) - (Math.floor(total * o.k) % 3)) });
+      balls.forEach((b, i) => g.to(b.scale, { x: 1, y: 1, z: 1, duration: 0.35, delay: (i / balls.length) * 1.5, ease: 'back.out(2)' })); g.to(this.dl, { opacity: 1, duration: 0.6, delay: 1.6 }); }
+    else this.dl.opacity = 1;
+    this.fit(new THREE.Box3().setFromPoints(P).expandByScalar(0.55), 1); this.fitR = new THREE.Box3().setFromPoints(P).getSize(new THREE.Vector3()).length();
+  }
+  refit() { if (!this.P) return; this.fit(new THREE.Box3().setFromPoints(this.P).expandByScalar(0.55), 1); this.fitR = new THREE.Box3().setFromPoints(this.P).getSize(new THREE.Vector3()).length(); }
+  /* glide every residue to a new fold of the same chain (used to replay the search) */
+  morph(xyz, contacts, dur = 0.5) {
+    if (!this.P || !this.balls || this.P.length !== xyz.length) return this.setFold(this.seq, xyz, contacts, this.accent, { instant: true });
+    if (this.tw) this.tw.kill(); const A = this.P.map(p => p.clone()), B = this.centred(xyz), cur = A.map(p => p.clone()), o = { k: 0 };
+    const apply = () => { cur.forEach((p, i) => p.lerpVectors(A[i], B[i], o.k)); this.balls.forEach((b, i) => b.position.copy(cur[i])); this.tube.geometry.dispose(); this.tube.geometry = this.tubeGeo(cur);
+      this.ends[0].position.copy(cur[0]).add(new THREE.Vector3(0, 0.6, 0)); this.ends[1].position.copy(cur[cur.length - 1]).add(new THREE.Vector3(0, 0.6, 0)); };
+    const done = () => { this.P = B; this.drawContacts(B, contacts); this.dl.opacity = 1; this.clashes(B);
+      const r = new THREE.Box3().setFromPoints(B).getSize(new THREE.Vector3()).length(); if (r > this.fitR * 1.25 || r < this.fitR * 0.6) { this.fit(new THREE.Box3().setFromPoints(B).expandByScalar(0.55), 1); this.fitR = r; } };
+    if (this.lines) this.lines.visible = false;
+    if (window.gsap && dur > 0) this.tw = gsap.to(o, { k: 1, duration: dur, ease: 'power2.inOut', onUpdate: apply, onComplete: done }); else { o.k = 1; apply(); done(); }
   }
 }
 

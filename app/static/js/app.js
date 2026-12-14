@@ -6,12 +6,22 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms)), css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const el = (t, a = {}, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const api = (p, b) => fetch(p, { method: b ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(r => r.json());
-  const PAGES = ['home', 'how', 'demo', 'cases', 'results', 'team'], NAMES = { home: 'Overview', how: 'How it works', demo: 'Live demo', cases: 'Use cases', results: 'Results', team: 'Team' };
+  const PAGES = ['home', 'how', 'demo', 'cases', 'case', 'results', 'team'], NAMES = { home: 'Overview', how: 'How it works', demo: 'Live demo', cases: 'Use cases', case: 'Use case', results: 'Results', team: 'Team' };
   const globeReady = new Promise(r => window.Globe ? r(window.Globe) : addEventListener('globe-ready', () => r(window.Globe), { once: true }));
   let BENCH = null; const benchP = api('/api/benchmark').then(d => (BENCH = d));
   const q3dReady = new Promise(r => window.Q3D ? r() : addEventListener('q3d-ready', r, { once: true })); const BOOT = {};
-  let cur = null, busy = false, ctx = null, booted = false;
-  const route = () => { const h = location.hash.replace(/^#\/?/, ''); return PAGES.includes(h) ? h : 'home'; };
+  let cur = null, curKey = null, busy = false, ctx = null, booted = false;
+  const wide = () => innerWidth > 1100;
+  const route = () => { const p = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+    if (p[0] === 'cases' && p[1] && window.QCases && QCases.ORDER.includes(p[1])) return { page: 'case', key: 'case:' + p[1], arg: p[1], sec: p[2] };
+    const pg = PAGES.includes(p[0]) && p[0] !== 'case' ? p[0] : 'home'; return { page: pg, key: pg }; };
+  /* live numbers for the overview: one real solve on this server (NSFNET-14, +50% surge, default NY–PA cut, seed 0) */
+  let LIVE = null; const liveP = () => LIVE ? Promise.resolve(LIVE) : (BOOT.res ? Promise.resolve(BOOT.res) : api('/api/solve', { topo: 'nsfnet', surge: .5 }).then(r => (BOOT.res = r))).then(r => (LIVE = {
+    c_drop: r.classical.dropped_gbps, q_drop: r.qiea.dropped_gbps, c_mlu: r.classical.mlu * 100, q_mlu: r.qiea.mlu * 100, c_lat: r.classical.avg_latency_ms, q_lat: r.qiea.avg_latency_ms,
+    q_time: r.qiea.time_s, flows: r.flows.length, evals: r.evals, space: Math.round(r.space_log10) }));
+  function fillLive(root) { liveP().then(L => $$('[data-live]', root).forEach(n => { const v = L[n.dataset.live], d = +n.dataset.dec || 0; if (v == null) return; const o = { v: 0 };
+    if (n.closest('.stats')) gsap.to(o, { v, duration: 1.6, ease: 'power3.out', onUpdate: () => n.textContent = o.v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }), onComplete: () => n.textContent = v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) });
+    else n.textContent = v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); })).catch(() => {}); }
 
   /* ------------------------------------------------------------------ loader */
   async function boot() {
@@ -54,24 +64,26 @@
   addEventListener('keydown', e => { if (!booted && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); exitLoader(); } });
 
   /* ------------------------------------------------------------------ router + transitions */
-  function pill(name) { const a = document.querySelector(`.links a[data-to="${name}"]`); $$('.links a').forEach(x => x.classList.toggle('on', x === a)); if (a) gsap.to('#pill', { x: a.offsetLeft, width: a.offsetWidth, duration: .55, ease: 'qr' }); }
+  function pill(name) { if (name === 'case') name = 'cases'; const a = document.querySelector(`.links a[data-to="${name}"]`); $$('.links a').forEach(x => x.classList.toggle('on', x === a)); if (a) gsap.to('#pill', { x: a.offsetLeft, width: a.offsetWidth, duration: .55, ease: 'qr' }); }
   function wipeIn(label) { $('wipeLbl').textContent = label; return gsap.timeline().set('#wipe i', { transformOrigin: '50% 100%' }).to('#wipe i', { scaleY: 1, duration: .5, ease: 'power4.inOut', stagger: .045 })
       .fromTo('#wipeLbl', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .25 }, '-=.2'); }
   function wipeOut() { return gsap.timeline().to('#wipeLbl', { opacity: 0, duration: .15 }).set('#wipe i', { transformOrigin: '50% 0%' }).to('#wipe i', { scaleY: 0, duration: .55, ease: 'power4.inOut', stagger: .045 }); }
-  async function go(name, first) {
-    if (busy || name === cur) return; busy = true;
-    if (cur && !first) await wipeIn(NAMES[name]);
+  async function go(rt, first) {
+    if (busy) return; if (rt.key === curKey) { if (rt.sec && window.QCases) QCases.scrollTo(rt.sec); return; } busy = true; const name = rt.page;
+    document.body.classList.remove('navopen'); $('menuBtn').setAttribute('aria-expanded', 'false');
+    if (cur && !first) await wipeIn(name === 'case' ? QCases.title(rt.arg) : NAMES[name]);
     if (cur) leave(cur);
     $$('.page').forEach(p => p.classList.toggle('on', p.dataset.page === name));
-    window.scrollTo(0, 0); document.body.style.overflow = name === 'demo' ? 'hidden' : ''; cur = name; pill(name);
-    globeReady.then(g => g.mode(name === 'home' ? 'hero' : 'off')); gsap.to('.glow', { opacity: name === 'home' ? 1 : .35, duration: .8 });
-    enter(name);
+    window.scrollTo(0, 0); document.body.style.overflow = name === 'demo' && wide() ? 'hidden' : ''; cur = name; curKey = rt.key; pill(name);
+    globeReady.then(g => g.mode(name === 'home' ? 'hero' : 'off')); if (document.querySelector('.glow')) gsap.to('.glow', { opacity: name === 'home' ? 1 : .35, duration: .8 });
+    enter(name, rt);
     if (!first) await wipeOut();
-    busy = false; if (route() !== cur) go(route());
+    busy = false; if (route().key !== curKey) go(route());
   }
-  function leave(name) { if (ctx) ctx.revert(); ctx = null; ScrollTrigger.getAll().forEach(t => t.kill()); $$('video').forEach(v => v.pause()); if (name === 'demo') QConsole.unmount(); }
-  function enter(name) {
+  function leave(name) { if (ctx) ctx.revert(); ctx = null; ScrollTrigger.getAll().forEach(t => t.kill()); $$('video').forEach(v => v.pause()); if (name === 'demo') QConsole.unmount(); if (name === 'case') QCases.leave(); }
+  function enter(name, rt = {}) {
     const page = document.querySelector(`.page[data-page="${name}"]`);
+    if (name === 'case') QCases.build(page, rt.arg); if (name === 'cases') QCases.hub(page);          // build the DOM first so the reveals below see it
     ctx = gsap.context(() => {
       $$('[data-split]', page).forEach((h, i) => { const s = SplitText.create(h, { type: 'lines', mask: 'lines', linesClass: 'ln' });
         const top = h.getBoundingClientRect().top < innerHeight;
@@ -79,11 +91,14 @@
       const hs = $$('[data-h]', page); if (hs.length) gsap.from(hs, { y: 26, opacity: 0, duration: 1, ease: 'expo.out', stagger: .08, delay: .3 });
       ScrollTrigger.batch($$('[data-r]', page), { start: 'top 92%', once: true, onEnter: b => gsap.to(b, { opacity: 1, y: 0, duration: 1, ease: 'expo.out', stagger: .09 }) });
       ScrollTrigger.create({ start: 0, end: 'max', onUpdate: s => { if (cur !== 'demo') gsap.set('#prog', { scaleX: s.progress }); } });
-      (INIT[name] || (() => {}))(page);
+      (INIT[name] || (() => {}))(page, rt);
     }, page);
     requestAnimationFrame(() => ScrollTrigger.refresh());
   }
   addEventListener('hashchange', () => { if (booted) go(route()); });
+  $('menuBtn').onclick = () => { const o = document.body.classList.toggle('navopen'); $('menuBtn').setAttribute('aria-expanded', o); };
+  $$('.links a').forEach(a => a.addEventListener('click', () => document.body.classList.remove('navopen')));
+  addEventListener('resize', () => { if (cur === 'demo') document.body.style.overflow = wide() ? 'hidden' : ''; });
 
   /* ------------------------------------------------------------------ micro-interactions */
   document.addEventListener('pointermove', e => {
@@ -141,16 +156,19 @@
   /* ------------------------------------------------------------------ page inits */
   const INIT = {
     home(page) {
-      $$('[data-count]', page).forEach(n => { const to = +n.dataset.count, d = +n.dataset.dec, o = { v: 0 };
-        gsap.to(o, { v: to, duration: 1.8, ease: 'power3.out', scrollTrigger: { trigger: n, start: 'top 95%' }, onUpdate: () => n.textContent = o.v.toFixed(d) }); });
-      $$('#cmp .b', page).forEach((b, i) => gsap.to(b, { width: b.dataset.w + '%', duration: 1.3, ease: 'expo.out', delay: (i % 2) * .12, scrollTrigger: { trigger: '#cmp', start: 'top 88%' } }));
+      fillLive(page);
+      liveP().then(L => { if (cur !== 'home') return; const rows = { drop: [L.c_drop, L.q_drop, v => v.toFixed(2) + ' Gbps', Math.max(L.c_drop, L.q_drop, .01)], mlu: [L.c_mlu, L.q_mlu, v => Math.round(v) + '%', 120], lat: [L.c_lat, L.q_lat, v => v.toFixed(1) + ' ms', Math.max(L.c_lat, L.q_lat) * 1.2] };
+        $$('#cmp .row', page).forEach(r => { const [c, q, f, mx] = rows[r.dataset.k], b = r.querySelectorAll('.b'); r.querySelector('.vals').innerHTML = `${f(c)}<br><span style="color:var(--ac)">${f(q)}</span>`;
+          [c, q].forEach((v, i) => gsap.to(b[i], { width: Math.max(.6, v / mx * 100) + '%', duration: 1.3, ease: 'expo.out', delay: i * .12, scrollTrigger: { trigger: '#cmp', start: 'top 88%' } })); }); }).catch(() => {});
+      QK.SUMMARY.get().then(S => { if (!S || cur !== 'home') return; QCases.fillSummaries(page, S); QCases.table($('homeTable'), S); });
       [['v1', qbits], ['v2', (s, W, H) => bitsViz(s, W, H, false)], ['v3', rotViz]].forEach(([id, fn]) => { const s = $(id), [W, H] = size(s); fn(s, W, H); });
       benchP.then(story); hero();
     },
-    how() { const hv = $('howVid'); if (hv) hv.play().catch(() => {});
+    how(page) { fillLive(page); const hv = $('howVid'); if (hv) hv.play().catch(() => {});
       [['h1v', qbits], ['h2v', (s, W, H) => bitsViz(s, W, H, true)], ['h3v', scoreViz], ['h4v', rotViz]].forEach(([id, fn]) => { const s = $(id), [W, H] = size(s); fn(s, W, H); }); },
     demo() { QConsole.mount(); },
-    cases() { QCases.mount(); },
+    cases() {},
+    case(page, rt) { QCases.mount(page, rt.arg, rt.sec); },
     results() { benchP.then(charts); },
     team() { const mq = $('mq'); if (!mq.dataset.dup) { mq.innerHTML += mq.innerHTML; mq.dataset.dup = 1; } gsap.to(mq, { xPercent: -50, duration: 32, ease: 'none', repeat: -1 });
       gsap.from('.avatar', { scale: .6, opacity: 0, duration: .9, ease: 'back.out(1.7)', delay: .4, stagger: .12 }); },
@@ -167,6 +185,8 @@
     const svg = $('sceneSvg'), [W, H] = size(svg), pad = 36, xs = Object.values(POS).map(p => p[0]), ys = Object.values(POS).map(p => p[1]);
     const P = k => [pad + (POS[k][0] - Math.min(...xs)) / (Math.max(...xs) - Math.min(...xs)) * (W - 2 * pad), pad + 20 + (POS[k][1] - Math.min(...ys)) / (Math.max(...ys) - Math.min(...ys)) * (H - 2 * pad - 20)];
     const sc = BENCH.scenarios, states = [sc.normal.util_classical, sc.congestion.util_classical, sc.failure.util_classical, sc.failure.util_qiea];
+    const bq = { c_drop: sc.failure.classical.dropped_gbps.toFixed(2), q_time: sc.failure.qiea_time_s.toFixed(1), q_mlu: Math.round(Math.max(...Object.values(sc.failure.util_qiea)) * 100) + '%' };
+    $$('[data-bench]').forEach(n => n.textContent = bq[n.dataset.bench]);
     const lines = {}, fx = {}, gl = el('g', {}, svg), gc = el('g', {}, svg), gn = el('g', {}, svg);
     LINKS.forEach(k => { const [a, b] = k.split('-'), [x1, y1] = P(a), [x2, y2] = P(b);
       lines[k] = el('line', { x1, y1, x2, y2, stroke: css('--idle'), 'stroke-width': 3, 'stroke-linecap': 'round' }, gl);
@@ -244,6 +264,6 @@
   }
 
   /* ------------------------------------------------------------------ start */
-  if (new URLSearchParams(location.search).has('nointro')) { $('loader').style.display = 'none'; document.body.classList.remove('loading'); booted = true; globeReady.then(g => g.instant()); go(route(), true); }
+  if (new URLSearchParams(location.search).has('nointro') || /^#\/cases\/./.test(location.hash)) { $('loader').style.display = 'none'; document.body.classList.remove('loading'); booted = true; globeReady.then(g => g.instant()); go(route(), true); }
   else boot();
 })();

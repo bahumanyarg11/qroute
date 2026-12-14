@@ -1,0 +1,121 @@
+{
+ "network": {
+  "title": "Network routing",
+  "items": "30 flows",
+  "bits": 3,
+  "qbits": 90,
+  "space": "10^27",
+  "baseline": "Dijkstra (OSPF-style)",
+  "metric": "traffic lost (Gbps)",
+  "classical": 2.18,
+  "qiea": 0.0,
+  "random": 11.02,
+  "extra": {
+   "mlu_classical": 1.15,
+   "mlu_qiea": 0.858,
+   "mlu_random": 1.321,
+   "cost_classical": 177.0,
+   "cost_qiea": 42.4,
+   "cost_random": 670.7
+  },
+  "time_s": 0.53,
+  "evals": 4800,
+  "scenario": "NSFNET-14, +50% surge, NY–PA fibre cut"
+ },
+ "fleet": {
+  "title": "Fleet delivery",
+  "items": "12 stops",
+  "bits": 4,
+  "qbits": 48,
+  "space": "2.8e+14",
+  "baseline": "Sweep + nearest-neighbour",
+  "metric": "late stops",
+  "classical": 4,
+  "qiea": 0,
+  "random": 6,
+  "extra": {
+   "km_classical": 193.9,
+   "km_qiea": 171.1,
+   "km_random": 230.9,
+   "late_min_classical": 160,
+   "late_min_qiea": 0
+  },
+  "time_s": 0.1,
+  "evals": 4800,
+  "scenario": "2 vans, 12 Bengaluru stops, peak-hour traffic"
+ },
+ "protein": {
+  "title": "Protein folding",
+  "items": "20 residues",
+  "bits": 3,
+  "qbits": 57,
+  "space": "3.8e+12",
+  "baseline": "Greedy chain growth",
+  "metric": "H–H contacts (higher is better)",
+  "classical": 6,
+  "qiea": 10,
+  "random": 8,
+  "extra": {
+   "energy_classical": -6,
+   "energy_qiea": -10,
+   "energy_random": -8,
+   "clashes_random": 1
+  },
+  "random_note": "1 clash — not a valid fold",
+  "time_s": 1.18,
+  "evals": 162000,
+  "scenario": "sequence S1-20 (HPHPPHHPHPPHPHHPPHPH), 3D cubic lattice"
+ },
+ "drug": {
+  "title": "Drug design",
+  "items": "6 sites",
+  "bits": 3,
+  "qbits": 18,
+  "space": "262,144",
+  "baseline": "Best fit per site (greedy)",
+  "metric": "design score (lower is better)",
+  "classical": -6.74,
+  "qiea": -8.79,
+  "random": -7.7,
+  "extra": {
+   "optimum": -8.79,
+   "match": true,
+   "combinations": 262144,
+   "tox_classical": 1.2,
+   "tox_qiea": 0.2
+  },
+  "time_s": 0.1,
+  "evals": 4800,
+  "scenario": "benzene core, 8 fragments per site, default weights"
+ },
+ "roster": {
+  "title": "Shift rostering",
+  "items": "6 × 7 nurse-days",
+  "bits": 2,
+  "qbits": 84,
+  "space": "1.9e+25",
+  "baseline": "Greedy day-by-day fill",
+  "metric": "hard rule breaks",
+  "classical": 5,
+  "qiea": 0,
+  "random": 9,
+  "extra": {
+   "pref_classical": 5,
+   "pref_qiea": 3,
+   "pref_random": 5,
+   "cost_classical": 57.5,
+   "cost_qiea": 4.5,
+   "cost_random": 79.5,
+   "fair_classical": 0.99,
+   "fair_qiea": 1.0
+  },
+  "time_s": 0.26,
+  "evals": 36000,
+  "scenario": "6 nurses, 7 days, 2 morning + 1 evening + 1 night per day"
+ },
+ "_meta": {
+  "generated_by": "python3 cases_bench.py",
+  "seconds": 4.3,
+  "note": "Default settings, seed 0. Random search = the same Q-bit sampler with the rotation gate switched off, same number of evaluations."
+ }
+}

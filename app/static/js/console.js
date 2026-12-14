@@ -3,9 +3,9 @@
   const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', sleep = ms => new Promise(r => setTimeout(r, ms));
   const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const S = { topo: 'nsfnet', surge: .5, failed: null, cons: {}, res: null, T: null, hl: null, running: false, demo: false, mounted: false, done: new Set(), live: false };
-  const INTENT = { nsfnet: 'Keep CA1 to PA under 50 ms and avoid IL-PA', india: 'Keep Bengaluru to Delhi under 20 ms and avoid Nagpur' };
-  const EXAMPLES = { nsfnet: ['Keep CA1 to PA under 50 ms', 'Avoid IL-PA', 'Keep every link under 85%'], india: ['Keep Bengaluru to Delhi under 20 ms', 'Avoid Nagpur', 'Keep every link under 85%'] };
-  const CUTS = { nsfnet: ['NY-PA', 'IL-PA', 'CO-NE', 'GA-TX', 'MI-NJ', 'IL-WA'], india: ['HYD-NAG', 'BOM-PNQ', 'BLR-HYD', 'DEL-NAG', 'BBI-CCU', 'BLR-MAA'] };
+  const INTENT = { nsfnet: 'Keep CA1 to PA under 50 ms and avoid IL-PA', india: 'Keep Bengaluru to Delhi under 20 ms and avoid Nagpur', abilene: 'Keep Seattle to New York under 40 ms and avoid Kansas City' };
+  const EXAMPLES = { nsfnet: ['Keep CA1 to PA under 50 ms', 'Avoid IL-PA', 'Keep every link under 85%'], india: ['Keep Bengaluru to Delhi under 20 ms', 'Avoid Nagpur', 'Keep every link under 85%'], abilene: ['Keep Seattle to New York under 40 ms', 'Avoid KSC', 'Keep every link under 85%'] };
+  const CUTS = { nsfnet: ['NY-PA', 'IL-PA', 'CO-NE', 'GA-TX', 'MI-NJ', 'IL-WA'], india: ['HYD-NAG', 'BOM-PNQ', 'BLR-HYD', 'DEL-NAG', 'BBI-CCU', 'BLR-MAA'], abilene: ['DEN-SEA', 'DEN-KSC', 'CHI-IND', 'ATL-HOU', 'NYC-WDC', 'LAX-SNV'] };
   const EASE = 'cubic-bezier(.2,.8,.2,1)';
   const pct = u => Math.round(u * 100) + '%';
   function el(t, a = {}, p) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
@@ -16,7 +16,7 @@
   function toast(t, c) { const e = document.createElement('div'); e.className = 'toast'; e.innerHTML = `<i style="background:${c || 'var(--ac)'}"></i>`; e.append(t); $('toasts').appendChild(e);
     gsap.from(e, { y: -10, opacity: 0, duration: .35, ease: 'power3.out' }); gsap.to(e, { opacity: 0, y: -8, delay: 2.4, duration: .3, onComplete: () => e.remove() }); }
   function num(node, to, fmt) { const o = { v: parseFloat(node.dataset.v) || 0 }; node.dataset.v = to; gsap.to(o, { v: to, duration: .9, ease: 'power3.out', onUpdate: () => node.textContent = fmt(o.v), onComplete: () => node.textContent = fmt(to) }); }
-  async function stream(node, text) { node.textContent = ''; for (const w of text.split(/(\s+)/)) { if (/^\s+$/.test(w)) { node.append(w); continue; } const s = document.createElement('span'); s.className = 'w'; s.textContent = w; node.append(s); await sleep(16); } }
+  async function stream(node, text) { const id = node._sid = (node._sid || 0) + 1; node.textContent = ''; for (const w of text.split(/(\s+)/)) { if (node._sid !== id) return; if (/^\s+$/.test(w)) { node.append(w); continue; } const s = document.createElement('span'); s.className = 'w'; s.textContent = w; node.append(s); await sleep(16); } }
   async function typeVal(node, text, ms = 22) { node.value = ''; for (let i = 0; i < text.length; i++) { node.value = text.slice(0, i + 1); await sleep(ms); } }
 
   /* ---------- steps + verdict ---------- */
@@ -88,7 +88,7 @@
     try { const r = await api('/api/solve', { topo: S.topo, surge: S.surge, failed: S.failed, constraints: S.cons }); S.res = r; S.T = r.topo; if (S.hl !== null && !r.moved.find(m => m.i === S.hl)) { S.hl = null; $('traceNote').textContent = ''; }
       redraw(); bars(); hood(); moved(); cuts(); verdict(); mark(3); $('lastRun').textContent = `last race ${r.qiea.time_s.toFixed(2)} s · ${r.evals.toLocaleString()} route sets`; explain(); }
     finally { S.running = false; b.innerHTML = '<svg class="i" style="fill:currentColor;stroke:none"><use href="#i-play"/></svg>Run both routers'; gsap.to('#prog', { scaleX: 1, duration: .25, onComplete: () => gsap.set('#prog', { scaleX: 0 }) }); } }
-  let exN = 0; async function explain() { const n = ++exN, e = $('explain'); e.style.color = 'var(--mu)'; e.textContent = 'Writing the explanation…'; const r = await api('/api/explain', {}); if (n !== exN) return; e.style.color = ''; src($('exSrc'), r.source); await stream(e, r.text); }
+  let exN = 0; async function explain() { const n = ++exN, e = $('explain'); e.style.color = 'var(--mu)'; e.textContent = 'Writing the explanation…'; const r = await api('/api/explain', S.res ? { facts: S.res.facts, summary: S.res.summary } : {}); if (n !== exN) return; e.style.color = ''; src($('exSrc'), r.source); await stream(e, r.text); }
   function src(node, s) { node.className = 'src' + (s === 'offline' ? '' : ' llm'); node.textContent = s === 'offline' ? 'offline explainer' : s; }
   async function ask(q) { q = q || $('askIn').value.trim() || $('askIn').placeholder; $('askIn').value = ''; const c = $('chat'); c.innerHTML = `<div class="qq">You asked <b></b></div><div class="aa" style="color:var(--mu)">Thinking…</div>`;
     c.querySelector('b').textContent = q; const r = await api('/api/ask', { text: q, topo: S.topo }), a = c.querySelector('.aa'); a.style.color = ''; await stream(a, r.text);
@@ -123,7 +123,7 @@
 
   /* ---------- wiring ---------- */
   function wire() {
-    $('topoBtns').innerHTML = [['nsfnet', 'NSFNET-14', 'US research backbone'], ['india', 'India-13', 'metro backbone']].map(([k, a, b]) => `<button data-k="${k}" class="${k === S.topo ? 'on' : ''}">${a}<small>${b}</small></button>`).join('');
+    $('topoBtns').innerHTML = [['nsfnet', 'NSFNET-14', 'US research'], ['india', 'India-13', 'metro'], ['abilene', 'Abilene-11', 'Internet2']].map(([k, a, b]) => `<button data-k="${k}" class="${k === S.topo ? 'on' : ''}">${a}<small>${b}</small></button>`).join('');
     document.querySelectorAll('#topoBtns button').forEach(b => b.onclick = () => setTopo(b.dataset.k));
     let deb; $('surge').oninput = e => { setSurge(+e.target.value); mark(1); clearTimeout(deb); deb = setTimeout(() => { if ($('auto').checked) run(); }, 350); };
     $('run').onclick = run; $('parse').onclick = parse; $('askBtn').onclick = () => ask(); $('askIn').onkeydown = e => { if (e.key === 'Enter') ask(); };

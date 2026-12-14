@@ -14,6 +14,8 @@ __pycache__
 /film/
 /explainer/
 /fig/
+/deliverables/
+cases_bench.py
 shot_*.png
 esri_test.jpg
 osm_test.png
