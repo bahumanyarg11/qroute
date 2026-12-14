@@ -3,6 +3,9 @@
 //   node render-demo.mjs full out.mp4               -> h264, crf 18
 // Env: COMP (default QRouteDemo), OUTDIR (stills), BROWSER (Chrome/Chromium binary), GL (angle|swangle|egl|vulkan|swiftshader),
 //      CONCURRENCY (default 4), SCALE (stills, default 0.5), FRAMES (full: "a-b" range)
+// The committed deliverable was then converted to standard-range yuv420p with faststart (SSIM 0.997 vs the raw render):
+//   ffmpeg -i raw.mp4 -vf "scale=in_range=pc:out_range=tv,format=yuv420p" -c:v libx264 -preset slow -crf 18 \
+//     -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -an out.mp4
 import {bundle} from '@remotion/bundler';
 import {renderStill, renderMedia, selectComposition, openBrowser} from '@remotion/renderer';
 import path from 'node:path';
