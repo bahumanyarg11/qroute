@@ -1,0 +1,106 @@
+# Q-Route demo film: narration script
+
+The film (`QRouteDemo`, `deliverables/QRoute_Demo_3min.mp4`) is silent. We narrate it live.
+
+- **Length:** 3:00 (5,400 frames at 30 fps).
+- **Pace:** about 135 words a minute. Each block below fits inside its scene with a little room to breathe.
+- **Speakers:** **B** = Bahumanya, **H** = Harshith, **C** = Cheritha.
+- **Numbers:** every number we say is on screen at that moment. All of them come from `film/src/demo/demo_data.json`, which `film/scripts/demo_data.py` writes from the real solvers.
+
+| Time | Scene | Speaker | On screen |
+|---|---|---|---|
+| 0:00 | Cold open | B | A fibre snaps; 2.18 → 0.00 Gbps; Q-Route logo |
+| 0:12 | The problem | B | 3D NSFNET backbone, surge, fibre cut, 8³⁰ plans |
+| 0:37 | One Q-bit | H | Bloch sphere: superposition, measure, rotate, clamp |
+| 0:52 | The swarm | H | 3 Q-bits pick 1 of 8 paths; 90-Q-bit register; tunnelling |
+| 1:10 | The race | H | Dijkstra vs Q-Route live, all 4,800 plans plotted |
+| 1:31 | LLM intent layer | C | English → rules → guard → re-plan |
+| 1:45 | One engine | C | Four use-case cards |
+| 1:49 | Fleet | C | 3D Bengaluru map, two vans |
+| 2:01 | Protein | C | 3D lattice fold, −6 vs −10 |
+| 2:12 | Drug design | C | Benzene ring with slot-machine reels |
+| 2:23 | Rostering | C | Split-flap roster board |
+| 2:35 | Scale and engineering | B | 15 → 120 flows; six trust cards |
+| 2:48 | Close | B | Three zeros; Team ReZero; URL |
+
+---
+
+### 0:00 – 0:12 · Cold open · B
+
+> Rush hour. One six-hundred-kilometre fibre is cut.
+> Shortest-path routing drops 2.18 gigabits every second.
+> Q-Route drops zero.
+
+*(The logo lands at about 0:10. Let it breathe.)*
+
+### 0:12 – 0:37 · The problem · B
+
+> This is NSFNET: fourteen nodes, twenty-one fibre links, thirty flows, about forty-one gigabits at peak.
+> Traffic surges fifty percent. Shortest path is load-blind, so everyone takes the same road, and IL–PA hits 115 percent.
+> Then the fibre is cut. OSPF re-converges, and simply moves the jam.
+> Why not re-plan every flow together? Eight to the power thirty. About ten to the twenty-seven plans. Too many to check.
+
+### 0:37 – 0:52 · One Q-bit · H
+
+> We borrow one idea from quantum computing, and run it on a laptop.
+> A Q-bit starts fifty-fifty. Sampling gives a 0 or a 1.
+> A gate rotates it toward the best plan. A clamp keeps it exploring.
+
+### 0:52 – 1:10 · The swarm · H
+
+> Three Q-bits per flow pick one of eight paths. Here they settle on one-zero-one: path five, around the overloaded link.
+> Ninety Q-bits, sixteen plans a generation.
+> If progress stalls for twenty-five generations, fifteen percent of the Q-bits reset. That's tunnelling.
+
+### 1:10 – 1:31 · The race · H
+
+> Same cut, same traffic, side by side. Every dot is one scored plan, four thousand eight hundred of them.
+> Q-Route passes Dijkstra at generation fifty-three.
+> Final: zero gigabits dropped, busiest link eighty-six percent, in 0.44 seconds.
+> And if it ever runs out of time, Dijkstra's routes simply stay.
+
+### 1:31 – 1:45 · LLM intent layer · C
+
+> Operators type plain English. Llama 3.3 70B on Qualcomm Cloud AI turns it into rules, never routes, and a guard checks each one.
+> CA1 to PA comes down to 49.2 milliseconds. A bad rule never reaches the solver.
+
+### 1:45 – 1:49 · One engine · C
+
+> One engine. Any pick-one-per-item problem.
+
+### 1:49 – 2:01 · Fleet delivery · C
+
+> Two vans, twelve stops, real Bengaluru roads.
+> The classical plan drives 193.9 kilometres, and four stops arrive late.
+> Q-Route: 171.1 kilometres, nobody late.
+
+### 2:01 – 2:12 · Protein folding · C
+
+> A protein chain on a 3D lattice. Greedy folding finds six contacts.
+> Q-Route, three Q-bits per step, finds ten, with zero clashes.
+
+### 2:12 – 2:23 · Drug design · C
+
+> Six sites, eight groups each. The greedy picks trip a toxicity alert.
+> Q-Route scores minus 8.79, and brute force over all 262,144 molecules agrees.
+
+### 2:23 – 2:35 · Hospital rostering · C
+
+> Six nurses, seven days. The greedy roster leaves five nights without a senior.
+> Q-Route starts from random rosters and ends at zero broken rules.
+
+### 2:35 – 2:48 · Scale and engineering · B
+
+> Go to 120 flows and the plans become a 109-digit number. Solve time: 1.55 seconds.
+> A hard time budget, a guarded LLM, seeded runs, and it all works offline.
+
+### 2:48 – 3:00 · Close · B
+
+> Zero packets dropped. Zero late deliveries. Zero broken rules.
+> We're Team ReZero, from RV College of Engineering. Try it at qroute-phi.vercel.app.
+
+---
+
+**Word count:** about 395 words over 180 seconds, an average of about 132 a minute.
+
+**If we're running long:** drop the second sentence of the swarm block and the last sentence of the race block.
