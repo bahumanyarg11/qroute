@@ -1,14 +1,15 @@
 """Q-Route Console — FastAPI backend.  Run:  ./run.sh   (or: python3 -m uvicorn server:app --port 8000)"""
-import pathlib
+import pathlib, sys
 from typing import Optional
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-import engine, llm
-
 HERE = pathlib.Path(__file__).parent
+sys.path.insert(0, str(HERE))   # Vercel imports this file directly, without app/ on the path
+
+import engine, llm  # noqa: E402
 app = FastAPI(title='Q-Route Console')
 app.mount('/static', StaticFiles(directory=HERE / 'static'), name='static')
 LAST = {}   # single-operator demo: last scenario / constraints / result

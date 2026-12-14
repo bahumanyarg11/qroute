@@ -68,7 +68,10 @@ def road_matrix(pts):
         coords = ';'.join(f"{lon},{lat}" for lat, lon in pts)
         r = httpx.get(f"https://router.project-osrm.org/table/v1/driving/{coords}", params={'annotations': 'distance,duration'}, timeout=8).json()
         m = dict(km=[[d / 1000 for d in row] for row in r['distances']], min=[[d / 60 for d in row] for row in r['durations']], source='OpenStreetMap / OSRM road network')
-        f.parent.mkdir(exist_ok=True); f.write_text(json.dumps(m)); _ROAD['m'] = m; return m
+        _ROAD['m'] = m
+        try: f.parent.mkdir(exist_ok=True); f.write_text(json.dumps(m))   # disk cache; read-only FS (Vercel) just skips it
+        except OSError: pass
+        return m
     except Exception:
         return None
 

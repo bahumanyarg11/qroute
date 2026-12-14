@@ -4,7 +4,7 @@ import './fonts';
 
 /* ───────────────────────── Visual system ───────────────────────── */
 
-const C = {
+export const C = {
   bg: '#07080B',
   text: '#E6E9EE',
   sec: '#8B93A1',
@@ -17,25 +17,25 @@ const C = {
   amber: '#D29922',
   idle: '#2B3440',
 };
-const INTER = "'Inter', system-ui, sans-serif";
-const MONO = "'JetBrains Mono', ui-monospace, monospace";
+export const INTER = "'Inter', system-ui, sans-serif";
+export const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
-const CL = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
-const EIO = Easing.inOut(Easing.cubic);
-const EOUT = Easing.out(Easing.cubic);
-const EIN = Easing.in(Easing.cubic);
+export const CL = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+export const EIO = Easing.inOut(Easing.cubic);
+export const EOUT = Easing.out(Easing.cubic);
+export const EIN = Easing.in(Easing.cubic);
 
-const ramp = (f: number, a: number, b: number, easing = EIO) =>
+export const ramp = (f: number, a: number, b: number, easing = EIO) =>
   interpolate(f, [a, b], [0, 1], {...CL, easing});
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-const hash = (n: number) => {
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+export const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+export const hash = (n: number) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
 
 type SpringCfg = {damping?: number; stiffness?: number; mass?: number};
-const useSp = () => {
+export const useSp = () => {
   const f = useCurrentFrame();
   const {fps} = useVideoConfig();
   return (delay: number, cfg: SpringCfg = {}) =>
@@ -52,13 +52,13 @@ const hexToRgb = (h: string) => {
 };
 const rgbToHex = (r: number, g: number, b: number) =>
   '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
-const mixHex = (a: string, b: string, t: number) => {
+export const mixHex = (a: string, b: string, t: number) => {
   const A = hexToRgb(a);
   const B = hexToRgb(b);
   const k = clamp01(t);
   return rgbToHex(lerp(A[0], B[0], k), lerp(A[1], B[1], k), lerp(A[2], B[2], k));
 };
-const rgba = (h: string, a: number) => {
+export const rgba = (h: string, a: number) => {
   const [r, g, b] = hexToRgb(h);
   return `rgba(${r},${g},${b},${a})`;
 };
@@ -71,7 +71,7 @@ const STOPS: [number, string][] = [
   [0.9, '#DB6D28'],
   [1.05, '#F85149'],
 ];
-const utilColor = (u: number) => {
+export const utilColor = (u: number) => {
   if (u <= STOPS[0][0]) return STOPS[0][1];
   for (let i = 1; i < STOPS.length; i++) {
     if (u <= STOPS[i][0]) {
@@ -85,7 +85,7 @@ const utilColor = (u: number) => {
 
 /* ───────────────────────── Timeline (frames @30fps) ───────────────────────── */
 
-const T = {
+export const T = {
   h1: [8, 86],
   h2: [96, 196],
   h3: [204, 286],
@@ -253,7 +253,7 @@ const pillPos = (l: Link, off = 31): [number, number] => {
   return [mx + px * off, my + py * off];
 };
 
-const Network: React.FC = () => {
+export const Network: React.FC = () => {
   const f = useCurrentFrame();
   const sp = useSp();
   if (f > T.netOut + 24) return null;
@@ -468,10 +468,10 @@ const Network: React.FC = () => {
 
 /* ───────────────────────── Typography ───────────────────────── */
 
-type Tok = {w: React.ReactNode; color?: string};
-const toks = (s: string, color?: string): Tok[] => s.split(' ').map((w) => ({w, color}));
+export type Tok = {w: React.ReactNode; color?: string};
+export const toks = (s: string, color?: string): Tok[] => s.split(' ').map((w) => ({w, color}));
 
-const Headline: React.FC<{lines: Tok[][]; start: number; end: number; size?: number; top?: number; left?: number}> = ({
+export const Headline: React.FC<{lines: Tok[][]; start: number; end: number; size?: number; top?: number; left?: number}> = ({
   lines,
   start,
   end,
@@ -525,7 +525,7 @@ const Headline: React.FC<{lines: Tok[][]; start: number; end: number; size?: num
   );
 };
 
-const Eyebrow: React.FC<{num: string; text: string; start: number; end: number; top?: number; left?: number}> = ({
+export const Eyebrow: React.FC<{num: string; text: string; start: number; end: number; top?: number; left?: number}> = ({
   num,
   text,
   start,
@@ -565,7 +565,7 @@ const Eyebrow: React.FC<{num: string; text: string; start: number; end: number; 
 
 /* ───────────────────────── Scene 3: loss counter ───────────────────────── */
 
-const LossCounter: React.FC = () => {
+export const LossCounter: React.FC = () => {
   const f = useCurrentFrame();
   const sp = useSp();
   if (f < T.cut || f > T.h3[1] + 16) return null;
@@ -609,7 +609,7 @@ const LossCounter: React.FC = () => {
 /* ───────────────────────── Scene 4: Q-bit amplitudes ───────────────────────── */
 
 const BITS = [1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0];
-const QubitBars: React.FC = () => {
+export const QubitBars: React.FC = () => {
   const f = useCurrentFrame();
   const sp = useSp();
   if (f < T.barsIn - 2 || f > T.barsOut + 24) return null;
@@ -706,7 +706,7 @@ const QubitBars: React.FC = () => {
 
 /* ───────────────────────── HUD ───────────────────────── */
 
-const HUD: React.FC = () => {
+export const HUD: React.FC = () => {
   const f = useCurrentFrame();
   if (f > T.netOut + 20) return null;
   const o = ramp(f, 30, 54) * (1 - ramp(f, T.netOut - 4, T.netOut + 12));
@@ -773,7 +773,7 @@ const STATS: {num: string; unit: string; label: string; vsLabel: string; vs?: st
   {num: '0.4', unit: 's', label: 'to re-plan 30 flows', vsLabel: 'search space 10²⁷ routes'},
 ];
 
-const Stats: React.FC = () => {
+export const Stats: React.FC = () => {
   const f = useCurrentFrame();
   const sp = useSp();
   if (f < T.statsIn - 8 || f > T.statsOut + 24) return null;
@@ -878,7 +878,7 @@ const Stats: React.FC = () => {
 
 /* ───────────────────────── Scene 6: logo ───────────────────────── */
 
-const Mark: React.FC<{size: number}> = ({size}) => {
+export const Mark: React.FC<{size: number}> = ({size}) => {
   const f = useCurrentFrame();
   const sp = useSp();
   const s0 = T.logoIn;
@@ -922,7 +922,7 @@ const Mark: React.FC<{size: number}> = ({size}) => {
   );
 };
 
-const Logo: React.FC = () => {
+export const Logo: React.FC = () => {
   const f = useCurrentFrame();
   const sp = useSp();
   if (f < T.logoIn - 2) return null;
@@ -1010,7 +1010,7 @@ const Logo: React.FC = () => {
 
 /* ───────────────────────── Background ───────────────────────── */
 
-const Backdrop: React.FC = () => {
+export const Backdrop: React.FC = () => {
   const f = useCurrentFrame();
   const drift = (f / 600) * 16;
   return (

@@ -1,0 +1,27 @@
+# secrets — never upload
+.env
+**/.env
+app/.env
+# deps / caches
+node_modules
+app/node_modules
+**/node_modules
+__pycache__
+**/__pycache__
+*.pyc
+.DS_Store
+# not needed for the site
+/film/
+/explainer/
+/fig/
+shot_*.png
+esri_test.jpg
+osm_test.png
+*.pptx
+*.pdf
+build.py
+figs.py
+app/.c*
+**/.hyperframes/
+app/static/index_dark_backup.html
+app/static/index_v2_backup.html

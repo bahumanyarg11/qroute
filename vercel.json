@@ -1,0 +1,9 @@
+{
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{app/**,results.json,scaling.json}",
+      "excludeFiles": "{app/.env,app/node_modules/**,app/__pycache__/**,app/static/index_*_backup.html}",
+      "maxDuration": 60
+    }
+  }
+}
