@@ -6,19 +6,26 @@
   "qbits": 90,
   "space": "10^27",
   "baseline": "Dijkstra (OSPF-style)",
-  "metric": "traffic lost (Gbps)",
-  "classical": 2.18,
-  "qiea": 0.0,
-  "random": 11.02,
+  "metric": "busiest link load (%)",
+  "classical": 115,
+  "qiea": 82.0,
+  "random": 132.0,
+  "qiea_range": [
+   78,
+   86
+  ],
   "extra": {
-   "mlu_classical": 1.15,
-   "mlu_qiea": 0.858,
-   "mlu_random": 1.321,
+   "lost_classical": 2.18,
+   "lost_qiea": 0.0,
+   "lost_random": 9.58,
+   "lossless_runs": 10,
    "cost_classical": 177.0,
-   "cost_qiea": 42.4,
-   "cost_random": 670.7
+   "cost_qiea": 36.7,
+   "cost_random": 595.9,
+   "lat_classical": 33.2,
+   "lat_qiea": 34.3
   },
-  "time_s": 0.53,
+  "time_s": 0.36,
   "evals": 4800,
   "scenario": "NSFNET-14, +50% surge, NY–PA fibre cut"
  },
@@ -31,16 +38,20 @@
   "baseline": "Sweep + nearest-neighbour",
   "metric": "late stops",
   "classical": 4,
-  "qiea": 0,
-  "random": 6,
+  "qiea": 1.0,
+  "random": 3.8,
+  "qiea_range": [
+   0,
+   3
+  ],
   "extra": {
    "km_classical": 193.9,
-   "km_qiea": 171.1,
-   "km_random": 230.9,
+   "km_qiea": 178.5,
+   "km_random": 208.8,
    "late_min_classical": 160,
-   "late_min_qiea": 0
+   "late_min_qiea": 6.0
   },
-  "time_s": 0.1,
+  "time_s": 0.04,
   "evals": 4800,
   "scenario": "2 vans, 12 Bengaluru stops, peak-hour traffic"
  },
@@ -53,16 +64,20 @@
   "baseline": "Greedy chain growth",
   "metric": "H–H contacts (higher is better)",
   "classical": 6,
-  "qiea": 10,
-  "random": 8,
+  "qiea": 9.8,
+  "random": 7.2,
+  "qiea_range": [
+   9,
+   11
+  ],
   "extra": {
    "energy_classical": -6,
-   "energy_qiea": -10,
-   "energy_random": -8,
-   "clashes_random": 1
+   "energy_qiea": -9.8,
+   "energy_random": -7.2,
+   "clash_runs_random": 6
   },
-  "random_note": "1 clash — not a valid fold",
-  "time_s": 1.18,
+  "random_note": "6 of 10 runs clash — not valid folds",
+  "time_s": 0.41,
   "evals": 162000,
   "scenario": "sequence S1-20 (HPHPPHHPHPPHPHHPPHPH), 3D cubic lattice"
  },
@@ -76,15 +91,20 @@
   "metric": "design score (lower is better)",
   "classical": -6.74,
   "qiea": -8.79,
-  "random": -7.7,
+  "random": -7.65,
+  "qiea_range": [
+   -8.79,
+   -8.79
+  ],
   "extra": {
    "optimum": -8.79,
    "match": true,
+   "match_runs": 10,
    "combinations": 262144,
    "tox_classical": 1.2,
    "tox_qiea": 0.2
   },
-  "time_s": 0.1,
+  "time_s": 0.04,
   "evals": 4800,
   "scenario": "benzene core, 8 fragments per site, default weights"
  },
@@ -97,25 +117,29 @@
   "baseline": "Greedy day-by-day fill",
   "metric": "hard rule breaks",
   "classical": 5,
-  "qiea": 0,
-  "random": 9,
+  "qiea": 0.8,
+  "random": 7.9,
+  "qiea_range": [
+   0,
+   2
+  ],
   "extra": {
    "pref_classical": 5,
-   "pref_qiea": 3,
-   "pref_random": 5,
+   "pref_qiea": 2.6,
+   "pref_random": 4.8,
    "cost_classical": 57.5,
-   "cost_qiea": 4.5,
-   "cost_random": 79.5,
+   "cost_qiea": 8.7,
+   "cost_random": 72.2,
    "fair_classical": 0.99,
-   "fair_qiea": 1.0
+   "fair_qiea": 0.99
   },
-  "time_s": 0.26,
+  "time_s": 0.11,
   "evals": 36000,
   "scenario": "6 nurses, 7 days, 2 morning + 1 evening + 1 night per day"
  },
  "_meta": {
-  "generated_by": "python3 cases_bench.py",
-  "seconds": 4.3,
-  "note": "Default settings, seed 0. Random search = the same Q-bit sampler with the rotation gate switched off, same number of evaluations."
+  "runs": 10,
+  "seconds": 18.7,
+  "note": "Default settings. The classical baselines are deterministic; Q-Route and random search are the average of 10 runs with different seeds. Random search = the same Q-bit sampler with the rotation gate switched off, same number of evaluations."
  }
 }

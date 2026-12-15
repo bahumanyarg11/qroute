@@ -70,7 +70,7 @@
   QK.cases.roster = {
     n: 5, key: 'roster', tag: 'Healthcare', title: 'Shift rostering', sub: 'Nurses, shifts, leave and fairness: a week that breaks no rules.',
     icon: '<svg viewBox="0 0 48 48"><rect x="7" y="9" width="34" height="31" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M7 17h34M15 5v8M33 5v8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="12" y="22" width="7" height="6" rx="1.5" fill="#9ED9B5"/><rect x="21" y="22" width="7" height="6" rx="1.5" fill="#F3B37A"/><rect x="30" y="22" width="7" height="6" rx="1.5" fill="#0B5E39"/><rect x="12" y="30" width="7" height="6" rx="1.5" fill="#E8641B"/></svg>',
-    fmtSum: v => String(v), baseShort: 'greedy fill', endpoint: '/api/domain/roster', explain: '/api/domain/roster/explain',
+    fmtSum: v => Number.isInteger(+v) ? String(v) : (+v).toFixed(1), baseShort: 'greedy fill', endpoint: '/api/domain/roster', explain: '/api/domain/roster/explain',
     headline: 'A week that <span class="grad">breaks no rules.</span>',
     lead: 'Six nurses, seven days, three shifts a day. Every shift needs enough people and a senior, nobody works a morning after a night, nobody works more than five days, and requests for time off are honoured where possible.',
     problemTitle: 'Every rule is easy. All of them at once is not.', problemMut: 'One swap fixes a gap and opens another.',

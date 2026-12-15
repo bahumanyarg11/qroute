@@ -124,7 +124,7 @@
   QK.cases.fleet = {
     n: 2, key: 'fleet', tag: 'Logistics', title: 'Fleet delivery', sub: 'Vans, deadlines and peak-hour traffic on real Bengaluru roads.',
     icon: '<svg viewBox="0 0 48 48"><path d="M6 30h22V14H6zM28 20h7l5 6v4H28z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="13" cy="33" r="3.5" fill="currentColor"/><circle cx="34" cy="33" r="3.5" fill="currentColor"/></svg>',
-    fmtSum: v => String(v), baseShort: 'sweep + NN', endpoint: '/api/domain/fleet', explain: '/api/domain/fleet/explain',
+    fmtSum: v => Number.isInteger(+v) ? String(v) : (+v).toFixed(1), baseShort: 'sweep + NN', endpoint: '/api/domain/fleet', explain: '/api/domain/fleet/explain',
     headline: 'Every parcel, <span class="grad">on time.</span>',
     lead: 'Two vans leave Infosys, Electronic City at 09:00 with parcels for twelve stops across Bengaluru, each with its own deadline. Which van takes which stop, and in what order?',
     problemTitle: 'Late deliveries are decided at 9 a.m.', problemMut: 'Long before the van is stuck on the Outer Ring Road.',

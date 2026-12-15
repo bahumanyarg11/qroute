@@ -68,7 +68,7 @@
   QK.cases.network = {
     n: 1, key: 'network', tag: 'ET-08 · Networks', title: 'Network routing', sub: 'Re-route a backbone through a traffic surge and a fibre cut.',
     icon: '<svg viewBox="0 0 48 48"><circle cx="10" cy="14" r="4" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="38" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="24" cy="36" r="4" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14 14h20M12 18l9 15M36 16l-9 17" stroke="currentColor" stroke-width="2.4"/><path d="M21 9l6 10M27 9l-6 10" stroke="#D9480F" stroke-width="2.4" stroke-linecap="round" transform="translate(0 -4) scale(1 .9)"/></svg>',
-    fmtSum: v => (+v).toFixed(2), baseShort: 'Dijkstra', endpoint: '/api/solve', explain: '/api/explain',
+    fmtSum: v => Math.round(+v) + '%', baseShort: 'Dijkstra', endpoint: '/api/solve', explain: '/api/explain',
     headline: 'Routing that survives <span class="grad">rush hour.</span>',
     lead: 'Thirty traffic flows share a 14-city fibre backbone. Traffic surges by half and a fibre is cut. Shortest-path routing piles the traffic onto the same links and drops packets. Q-Route re-plans every flow together.',
     problemTitle: 'Shortest is not the same as best.', problemMut: 'Not when the network is busy.',

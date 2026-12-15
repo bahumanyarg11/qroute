@@ -111,7 +111,7 @@
     <div class="wrap">
       <div class="sec-head" style="margin-bottom:22px"><span class="eyebrow" data-r><i></i>Results · all five applications</span><h2 class="h2" data-split>Same engine, five wins. <span class="mut">Measured, not promised.</span></h2></div>
       <div class="r5" id="homeR5" data-r></div>
-      <div class="help" style="margin-top:12px" data-r>Measured on the default instance of each problem, with a fixed seed so every run gives the same numbers. Click any card to run it live.</div>
+      <div class="help" style="margin-top:12px" data-r>Measured on the default instance of each problem. Classical methods always give the same answer; Q-Route is the average of 10 runs. Click any card to run it live.</div>
     </div>
   </section>
 
@@ -336,7 +336,7 @@
     <div class="notes">
       <div class="card" data-r><b>The honest trade-off</b>Q-Route's average delay is about 1 ms higher: it uses longer, idle paths so that nothing is dropped.</div>
       <div class="card" data-r><b>Where it doesn't win outright</b>With only 15 very large flows, Q-Route roughly halves the loss (1.70 → 0.93 Gbps) but cannot remove it: unsplittable flows are hard to place.</div>
-      <div class="card" data-r><b>Measured, not typed in</b>Every number here comes from running the solvers on seeded instances, so running them again gives the same results. Try any of them yourself in the live demo.</div>
+      <div class="card" data-r><b>Measured, not typed in</b>Every number here comes from running the solvers: Q-Route and random search 10 times each with different seeds, averaged. Try any of them yourself in the live demo.</div>
     </div>
   </div>
   <section class="block" style="padding-top:60px"><div class="wrap" style="text-align:center"><a class="btn pri lg mag" href="#/demo">Run it live <svg class="i arr"><use href="#i-arrow"/></svg></a></div></section>
@@ -389,12 +389,12 @@
 <script type="module" src="/static/js/scene3d.js?v=17"></script>
 <script src="/static/js/console.js?v=14"></script>
 <script src="/static/js/kit.js?v=3"></script>
-<script src="/static/js/case-network.js?v=2"></script>
-<script src="/static/js/case-fleet.js?v=2"></script>
-<script src="/static/js/case-protein.js?v=3"></script>
+<script src="/static/js/case-network.js?v=3"></script>
+<script src="/static/js/case-fleet.js?v=3"></script>
+<script src="/static/js/case-protein.js?v=4"></script>
 <script src="/static/js/case-drug.js?v=3"></script>
-<script src="/static/js/case-roster.js?v=2"></script>
-<script src="/static/js/cases.js?v=16"></script>
-<script src="/static/js/app.js?v=15"></script>
+<script src="/static/js/case-roster.js?v=3"></script>
+<script src="/static/js/cases.js?v=17"></script>
+<script src="/static/js/app.js?v=16"></script>
 </body>
 </html>

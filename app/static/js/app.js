@@ -222,19 +222,21 @@
     ScrollTrigger.refresh();
   }
 
-  /* ------------------------------------------------------------------ all five applications: one formatter per problem (real numbers from cases_summary.json) */
+  /* ------------------------------------------------------------------ all five applications: one formatter per problem (measured numbers, averaged over 10 runs) */
   const ORD = ['network', 'fleet', 'protein', 'drug', 'roster'];
+  const avgN = s => (s.qiea_range ? `${s.qiea_range[0]}–${s.qiea_range[1]}` : '');
   const R = {
-    network: s => ({ c: nf(s.classical, 2), q: nf(s.qiea, 2), unit: 'Gbps lost', short: `${nf(s.qiea, 0)} Gbps lost`, line: `Dijkstra drops ${nf(s.classical, 2)} Gbps; Q-Route drops none`,
-      extra: [['busiest link', `${Math.round(s.extra.mlu_classical * 100)}% → ${Math.round(s.extra.mlu_qiea * 100)}%`], ['cost J', `${nf(s.extra.cost_classical, 0)} → ${nf(s.extra.cost_qiea, 1)}`]] }),
-    fleet: s => ({ c: s.classical, q: s.qiea, unit: 'late stops', short: `${s.qiea} late stops`, line: `${s.classical} late deliveries become ${s.qiea}, on a shorter route`,
-      extra: [['distance', `${nf(s.extra.km_classical, 1)} → ${nf(s.extra.km_qiea, 1)} km`], ['minutes late', `${s.extra.late_min_classical} → ${s.extra.late_min_qiea}`]] }),
-    protein: s => ({ c: s.classical, q: s.qiea, unit: 'H–H contacts', short: `${s.qiea} H–H contacts`, line: `a tighter fold: ${s.classical} → ${s.qiea} hydrophobic contacts`, up: true,
-      extra: [['energy', `${s.extra.energy_classical} → ${s.extra.energy_qiea}`], ['random search', `${s.random} (${s.random_note})`]] }),
-    drug: s => ({ c: nf(s.classical, 2), q: nf(s.qiea, 2), unit: 'design score', short: `score ${nf(s.qiea, 2)}`, line: `matches the brute-force optimum of all ${nf(s.extra.combinations)} molecules`,
+    network: s => ({ c: `${s.classical}%`, q: `${nf(s.qiea, 0)}%`, unit: 'busiest link load · avg of 10 runs', short: `${nf(s.qiea, 0)}% peak load`,
+      line: `Dijkstra pushes a link to ${s.classical}% and drops ${nf(s.extra.lost_classical, 2)} Gbps; Q-Route keeps it near ${nf(s.qiea, 0)}% and lost no traffic in ${s.extra.lossless_runs} of 10 runs`,
+      extra: [['traffic lost', `${nf(s.extra.lost_classical, 2)} Gbps → none (${s.extra.lossless_runs}/10 runs)`], ['cost J', `${nf(s.extra.cost_classical, 0)} → ${nf(s.extra.cost_qiea, 1)}`]] }),
+    fleet: s => ({ c: s.classical, q: nf(s.qiea, 1), unit: 'late stops · avg of 10 runs', short: `${nf(s.qiea, 1)} late stops`, line: `${s.classical} late deliveries drop to ${nf(s.qiea, 1)} on average (${avgN(s)} across runs), on a shorter route`,
+      extra: [['distance', `${nf(s.extra.km_classical, 1)} → ${nf(s.extra.km_qiea, 1)} km`], ['minutes late', `${s.extra.late_min_classical} → ${nf(s.extra.late_min_qiea, 0)}`]] }),
+    protein: s => ({ c: s.classical, q: nf(s.qiea, 1), unit: 'H–H contacts · avg of 10 runs', short: `${nf(s.qiea, 1)} H–H contacts`, line: `a tighter fold: ${s.classical} → ${nf(s.qiea, 1)} hydrophobic contacts on average (${avgN(s)} across runs)`, up: true,
+      extra: [['energy', `${s.extra.energy_classical} → ${nf(s.extra.energy_qiea, 1)}`], ['random search', `${nf(s.random, 1)}${s.random_note ? ` (${s.random_note})` : ''}`]] }),
+    drug: s => ({ c: nf(s.classical, 2), q: nf(s.qiea, 2), unit: 'design score · lower is better', short: `score ${nf(s.qiea, 2)}`, line: `finds the best of all ${nf(s.extra.combinations)} molecules in ${s.extra.match_runs} of 10 runs`,
       extra: [['toxicity alerts', `${s.extra.tox_classical} → ${s.extra.tox_qiea}`], ['brute-force optimum', `${nf(s.extra.optimum, 2)} ${s.extra.match ? '✓ matched' : ''}`]] }),
-    roster: s => ({ c: s.classical, q: s.qiea, unit: 'broken rules', short: `${s.qiea} broken rules`, line: `${s.classical} hard-rule breaks become ${s.qiea}, fewer missed preferences`,
-      extra: [['preferences missed', `${s.extra.pref_classical} → ${s.extra.pref_qiea}`], ['cost J', `${nf(s.extra.cost_classical, 1)} → ${nf(s.extra.cost_qiea, 1)}`]] }),
+    roster: s => ({ c: s.classical, q: nf(s.qiea, 1), unit: 'broken rules · avg of 10 runs', short: `${nf(s.qiea, 1)} broken rules`, line: `${s.classical} hard-rule breaks drop to ${nf(s.qiea, 1)} on average (${avgN(s)} across runs), fewer missed preferences`,
+      extra: [['preferences missed', `${s.extra.pref_classical} → ${nf(s.extra.pref_qiea, 1)}`], ['cost J', `${nf(s.extra.cost_classical, 1)} → ${nf(s.extra.cost_qiea, 1)}`]] }),
   };
   const CD = n => QK.cases[n] || {}, ico = n => CD(n).icon || '';
   function r5(box, S) { if (!box) return; box.innerHTML = ORD.map(n => { const s = S[n], f = R[n](s), d = CD(n);

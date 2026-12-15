@@ -35,7 +35,7 @@
   QK.cases.protein = {
     n: 3, key: 'protein', tag: 'Biology', title: 'Protein folding', sub: 'Fold an HP chain on a 3D lattice: bury the hydrophobic residues.',
     icon: '<svg viewBox="0 0 48 48"><path d="M8 34c6 0 6-10 12-10s6 10 12 10 6-12 8-20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="8" cy="34" r="3.5" fill="#E8641B"/><circle cx="20" cy="24" r="3.5" fill="currentColor"/><circle cx="32" cy="34" r="3.5" fill="#E8641B"/><circle cx="40" cy="14" r="3.5" fill="currentColor"/></svg>',
-    fmtSum: v => String(v), baseShort: 'greedy', endpoint: '/api/domain/protein', explain: '/api/domain/protein/explain',
+    fmtSum: v => Number.isInteger(+v) ? String(v) : (+v).toFixed(1), baseShort: 'greedy', endpoint: '/api/domain/protein', explain: '/api/domain/protein/explain',
     headline: 'Fold the chain. <span class="grad">Hide the oil.</span>',
     lead: 'A protein folds so that its water-hating (hydrophobic, H) residues pack together inside. Find the 3D shape of an H/P chain on a cubic lattice with the most H–H contacts.',
     problemTitle: 'A shape decided by water.', problemMut: 'Every turn changes every contact after it.',

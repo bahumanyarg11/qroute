@@ -130,7 +130,7 @@
     box.innerHTML = ''; box.append(h('div', { class: 'lab', html: `<span>${esc(s.metric)}</span><span class="mut">${hi ? 'higher is better' : 'lower is better'}</span>` }),
       ...vals.map(([k, v, c, sub]) => h('div', { class: 'rr2' }, [h('div', { class: 'rk', html: `<i style="background:${c}"></i>${esc(k)}` }), h('div', { class: 'rb' }, [h('i', { style: `background:${c};width:0`, 'data-w': Math.max(2, Math.abs(v) / mx * 100) })]),
         h('b', { class: 'mono', text: f(v) }), h('small', { text: sub })])),
-      h('div', { class: 'help', text: `Default instance: ${s.scenario}. Measured with a fixed seed, so it repeats.` }));
+      h('div', { class: 'help', text: `Default instance: ${s.scenario}. The classical method always gives the same answer; Q-Route and random search are the average of 10 runs${s.qiea_range && s.qiea_range[0] !== s.qiea_range[1] ? ` (Q-Route ranged ${f(s.qiea_range[0])} to ${f(s.qiea_range[1])})` : ''}.` }));
     $$('.rb i', box).forEach((e, i) => gsap.to(e, { width: e.dataset.w + '%', duration: 1.2, delay: .5 + i * .12, ease: 'expo.out' })); }
   function facts(rows) { const dl = $('#csFacts'); if (!dl) return; dl.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join(''); }
   function verdict(ctx) { const v = ctx.d.verdict(ctx.r, ctx), box = $('#csVerdict');
