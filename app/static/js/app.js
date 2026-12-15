@@ -7,7 +7,7 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms)), css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const el = (t, a = {}, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const api = (p, b) => fetch(p, { method: b ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(r => r.json());
-  const PAGES = ['home', 'how', 'demo', 'case', 'results', 'team'], NAMES = { home: 'Overview', how: 'How it works', demo: 'Live demo · Network routing', case: 'Live demo', results: 'Results', team: 'Team' };
+  const PAGES = ['home', 'how', 'demo', 'case', 'results', 'team'], NAMES = { home: 'Overview', how: 'How it works', demo: 'Live demo · Network console', case: 'Live demo', results: 'Results', team: 'Team' };
   const globeReady = new Promise(r => window.Globe ? r(window.Globe) : addEventListener('globe-ready', () => r(window.Globe), { once: true }));
   let BENCH = null; const benchP = api('/api/benchmark').then(d => (BENCH = d));
   const q3dReady = new Promise(r => window.Q3D ? r() : addEventListener('q3d-ready', r, { once: true })); const BOOT = {};
@@ -16,9 +16,9 @@
   /* routes: #/demo = network console; #/demo/<fleet|protein|drug|roster>[/<section>] = that problem's lab. Old #/cases links redirect here. */
   const route = () => { let p = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     if (p[0] === 'cases') { p = ['demo'].concat(p.slice(1)); history.replaceState(null, '', '#/' + p.join('/')); }
-    if (p[0] === 'demo' && p[1] && p[1] !== 'network' && window.QCases && QCases.ORDER.includes(p[1])) return { page: 'case', key: 'case:' + p[1], arg: p[1], sec: p[2] };
-    if (p[0] === 'demo') return { page: 'demo', key: 'demo', arg: 'network' };
-    const pg = PAGES.includes(p[0]) && p[0] !== 'case' ? p[0] : 'home'; return { page: pg, key: pg }; };
+    if (p[0] === 'console') return { page: 'demo', key: 'demo', arg: 'network' };
+    if (p[0] === 'demo') { const n = p[1] && window.QCases && QCases.ORDER.includes(p[1]) ? p[1] : 'network'; return { page: 'case', key: 'case:' + n, arg: n, sec: p[1] ? p[2] : undefined }; }
+    const pg = PAGES.includes(p[0]) && p[0] !== 'case' && p[0] !== 'demo' ? p[0] : 'home'; return { page: pg, key: pg }; };
   /* live numbers for the overview: one real solve on this server (NSFNET-14, +50% surge, default NY–PA cut, seed 0) */
   let LIVE = null; const liveP = () => LIVE ? Promise.resolve(LIVE) : (BOOT.res ? Promise.resolve(BOOT.res) : api('/api/solve', { topo: 'nsfnet', surge: .5 }).then(r => (BOOT.res = r))).then(r => (LIVE = {
     c_drop: r.classical.dropped_gbps, q_drop: r.qiea.dropped_gbps, c_mlu: r.classical.mlu * 100, q_mlu: r.qiea.mlu * 100, c_lat: r.classical.avg_latency_ms, q_lat: r.qiea.avg_latency_ms,

@@ -1,4 +1,4 @@
-/* Q-Route live demo: one deep, deep-linkable page per problem (#/demo/<name>[/<section>]); network itself runs in the console.
+/* Q-Route live demo: one deep, deep-linkable page per problem (#/demo/<name>[/<section>]); #/console keeps the guided network console.
    window.QCases = { hub(page), build(page, name), mount(page, name, sec), leave(), title(name), scrollTo(sec) } */
 (function () {
   const { h, $, $$, api, esc, nf, ms, C } = QK;
@@ -47,7 +47,8 @@
         h('h1', { class: 'h1 cs-title', 'data-split': true, html: d.headline }),
         h('p', { class: 'lead', 'data-h': true, text: d.lead }),
         h('div', { class: 'ctas', 'data-h': true }, [h('button', { class: 'btn pri lg mag', type: 'button', onclick: () => scrollTo('lab'), html: 'Open the live lab <svg class="i arr"><use href="#i-arrow"/></svg>' }),
-          h('button', { class: 'btn lg mag', type: 'button', onclick: () => scrollTo('encoding'), text: 'How it is encoded' })])]),
+          h('button', { class: 'btn lg mag', type: 'button', onclick: () => scrollTo('encoding'), text: 'How it is encoded' }),
+          name === 'network' ? h('a', { class: 'btn lg mag', href: '#/console', title: 'The guided, full-screen network console with Present mode', html: '<svg class="i" style="fill:currentColor;stroke:none"><use href="#i-play"/></svg>Present mode' }) : null])]),
       h('div', { class: 'cs-res', 'data-h': true, id: 'csRes' }, [h('div', { class: 'mut', text: 'Loading the measured result…' })])])]);
     const nav = h('nav', { class: 'cs-nav', id: 'csNav', 'aria-label': 'Sections' }, [h('div', { class: 'wrap' }, [h('b', { text: d.title }),
       h('div', { class: 'cs-nl' }, SEC.map(([id, t], i) => h('button', { type: 'button', 'data-go': id, onclick: () => scrollTo(id), html: `<span class="sn">${i + 1}</span>${esc(t)}` })))])]);
