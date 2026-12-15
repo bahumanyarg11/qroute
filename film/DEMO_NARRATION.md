@@ -21,7 +21,7 @@ The film (`QRouteDemo`, `deliverables/QRoute_Demo_3min.mp4`) is silent. We narra
 | 2:12 | Drug design | H | Benzene ring with slot-machine reels |
 | 2:23 | Rostering | H | Split-flap roster board |
 | 2:35 | Scale and engineering | B | 15 → 120 flows; six trust cards |
-| 2:48 | Close | B + H | Three zeros; Team ReZero; URL |
+| 2:48 | Close | B + H | Three results (10-run averages); Team ReZero; URL |
 
 ---
 
@@ -99,7 +99,7 @@ The film (`QRouteDemo`, `deliverables/QRoute_Demo_3min.mp4`) is silent. We narra
 
 ### 2:48 – 3:00 · Close · B + H
 
-> **H:** Zero packets dropped. Zero late deliveries. Zero broken rules.
+> **H:** Peak load: 115 down to 82 percent, and no packet lost. Late deliveries: four down to one. Broken rules: five down to under one. Averaged over ten runs.
 > **B:** We're Team ReZero, from RV College of Engineering. Try it at qroute-phi.vercel.app.
 
 ---

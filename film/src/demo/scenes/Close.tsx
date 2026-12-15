@@ -5,15 +5,22 @@ import {C, DD, INTER, MONO, EIO, EOUT, EIN, clamp01, fu, ramp, rgba, useSp, Vign
 import {CamRig, orbit, shiftCam, Stars} from '../three-kit';
 import {Net3D, SceneAtmos} from '../net';
 import {QMark, Wordmark} from '../logo';
+import summary from '../../../../app/data/cases_summary.json';
 
 export const CLOSE_DUR = 371;
 const N = DD.net;
 const LOGO = 168;
 
-const ZEROS: {big: string; sub: string; at: number}[] = [
-  {big: 'Zero packets dropped.', sub: `Network · +50% surge and a fibre cut · was ${N.drop.cut.toFixed(2)} Gbps`, at: 16},
-  {big: 'Zero late deliveries.', sub: `Fleet · 12 Bengaluru stops · was ${DD.domains.fleet.classical.late.length} late`, at: 52},
-  {big: 'Zero broken rules.', sub: `Roster · 6 nurses × 7 days · was ${DD.domains.roster.classical.breaks} broken`, at: 88},
+// The closing numbers are the site's headline results: classical baseline vs the Q-Route average over 10 seeded runs
+// (app/data/cases_summary.json, written by ../cases_bench.py), so the film and the website always agree.
+const SUM = summary as unknown as {_meta: {runs: number}} & Record<'network' | 'fleet' | 'roster', {classical: number; qiea: number; extra: Record<string, number>}>;
+const RUNS = SUM._meta.runs;
+const one = (v: number) => v.toFixed(1);
+const RESULTS: {label: string; was: string; now: string; sub: string; at: number}[] = [
+  {label: 'Peak link load', was: `${SUM.network.classical}%`, now: `${Math.round(SUM.network.qiea)}%`,
+    sub: `Network · +50% surge and a fibre cut · no packet lost in ${SUM.network.extra.lossless_runs} of ${RUNS} runs`, at: 16},
+  {label: 'Late deliveries', was: `${SUM.fleet.classical}`, now: one(SUM.fleet.qiea), sub: `Fleet · 12 Bengaluru stops · average of ${RUNS} runs`, at: 52},
+  {label: 'Broken rules', was: `${SUM.roster.classical}`, now: one(SUM.roster.qiea), sub: `Roster · 6 nurses × 7 days · average of ${RUNS} runs`, at: 88},
 ];
 
 export const Close: React.FC = () => {
@@ -37,16 +44,19 @@ export const Close: React.FC = () => {
       <Dust n={60} seed={17} alpha={0.3} />
       <Vignette k={0.75} />
 
-      {/* the three zeros */}
+      {/* the three results: classical -> Q-Route */}
       <div style={{position: 'absolute', left: 120, top: 250}}>
-        {ZEROS.map((z, i) => {
+        {RESULTS.map((z, i) => {
           const p = sp(z.at, {damping: 18, stiffness: 120});
           const line = ramp(f, z.at + 4, z.at + 24, EOUT);
+          const arrow = ramp(f, z.at + 8, z.at + 22, EOUT);
           return (
             <div key={i} style={{marginBottom: 46, ...fu(p, qZ, 40, 14)}}>
-              <div style={{fontFamily: INTER, fontSize: 84, fontWeight: 720, letterSpacing: '-0.04em', color: C.text, lineHeight: 1.04, whiteSpace: 'nowrap'}}>
-                <span style={{color: C.cyan, textShadow: `0 0 36px ${rgba(C.cyan, 0.5)}`}}>Zero</span>
-                {z.big.slice(4)}
+              <div style={{fontFamily: INTER, fontSize: 76, fontWeight: 720, letterSpacing: '-0.04em', color: C.text, lineHeight: 1.04, whiteSpace: 'nowrap', display: 'flex', alignItems: 'baseline', gap: 22}}>
+                <span>{z.label}</span>
+                <span style={{color: C.faint, fontWeight: 600, textDecoration: 'line-through', textDecorationThickness: 4, textDecorationColor: rgba(C.red, 0.7 * arrow)}}>{z.was}</span>
+                <span style={{color: C.sec, fontWeight: 500, opacity: arrow, transform: `translateX(${-14 * (1 - arrow)}px)`, display: 'inline-block'}}>→</span>
+                <span style={{color: C.cyan, textShadow: `0 0 36px ${rgba(C.cyan, 0.5)}`, opacity: arrow, fontVariantNumeric: 'tabular-nums'}}>{z.now}</span>
               </div>
               <div style={{display: 'flex', alignItems: 'center', gap: 14, marginTop: 10}}>
                 <span style={{width: 40 * line, height: 2, background: C.cyan, display: 'inline-block'}} />
