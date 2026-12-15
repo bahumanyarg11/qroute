@@ -27,13 +27,18 @@ def qiea_recorded(G, flows, cands, cons=None, pop=16, gens=300, seed=0, dtheta=0
     theta = np.full((pop, F, engine.NQ), np.pi / 4)
     w = 2 ** np.arange(engine.NQ)[::-1]
     best_x, best_J, stall, hist = None, np.inf, 0, []
-    log = dict(p1=[], pop_cost=[], tunnel=[], best_util=[], best_drop=[], best_mlu=[], theta0=[], bits0=[], best_bits=[])
+    log = dict(p1=[], pop_cost=[], tunnel=[], best_util=[], best_drop=[], best_mlu=[], theta0=[], bits0=[], best_bits=[], pop=[])
     for g in range(gens):
         bits = (r.random(theta.shape) < np.sin(theta) ** 2).astype(int)
-        Js = []
+        Js, evs, chs = [], [], []
         for i in range(pop):
             ch = (bits[i] @ w) % sizes
-            Js.append(engine.evaluate(G, flows, [cands[f][k] for f, k in enumerate(ch)], cons)['cost'])
+            ev_i = engine.evaluate(G, flows, [cands[f][k] for f, k in enumerate(ch)], cons)
+            Js.append(ev_i['cost']); evs.append(ev_i); chs.append(ch)
+        if g in POP_GENS:      # the 16 plans this generation actually sampled and scored (film: the population grid)
+            log['pop'].append(dict(g=g, ch=[''.join(str(int(v)) for v in c_) for c_ in chs],
+                                   util=[[r2(e['util'].get(k, 0.0)) for k in LINK_KEYS] for e in evs],
+                                   drop=[r2(e['dropped_gbps']) for e in evs], mlu=[r3(e['mlu']) for e in evs]))
         i = int(np.argmin(Js))
         if Js[i] < best_J - 1e-9: best_J, best_x, stall = Js[i], bits[i].copy(), 0
         else: stall += 1
@@ -59,6 +64,8 @@ def qiea_recorded(G, flows, cands, cons=None, pop=16, gens=300, seed=0, dtheta=0
     p1 = np.sin(theta.mean(axis=0)) ** 2
     return [cands[f][k] for f, k in enumerate(ch)], hist, p1.tolist(), pop * gens, log
 
+
+POP_GENS = set(range(0, 20)) | set(range(20, 60, 3)) | set(range(60, 300, 8)) | {230, 231, 232, 299}
 
 # ------------------------------------------------------------------ network: +50 % surge, then the NY–PA fibre cut
 topo = engine.topology('nsfnet')
@@ -251,7 +258,7 @@ data = dict(
     ),
     qiea=dict(pop=16, gens=300, evals=evals, k=engine.K, nq=engine.NQ, dtheta_pi=0.025, clamp_pi=[0.03, 0.47], stall=25, reset=0.15,
               hist=[r2(h) for h in hist], tunnel=log['tunnel'], pop_cost=log['pop_cost'], p1=log['p1'], best_util=log['best_util'],
-              best_drop=log['best_drop'], best_mlu=log['best_mlu'], best_bits=log['best_bits'],
+              best_drop=log['best_drop'], best_mlu=log['best_mlu'], best_bits=log['best_bits'], pop_plans=log['pop'],
               feature=dict(index=FEATURE, src='NY', dst='WA', gbps=r2(flows[FEATURE][2]), cands=feature_cands,
                            theta=log['theta0'], bits=log['bits0'], chosen=cands[FEATURE].index(qp[FEATURE])),
               final_p1=[[r3(v) for v in row] for row in p1]),

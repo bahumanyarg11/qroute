@@ -1,246 +1,282 @@
-import React, {useMemo} from 'react';
-import * as THREE from 'three';
+import React from 'react';
 import {AbsoluteFill, Easing, useCurrentFrame} from 'remotion';
-import {ThreeCanvas} from '@remotion/three';
-import {C, DD, INTER, MONO, EIO, EOUT, EIN, clamp01, fmt, fu, hash, lerp, mixHex, ramp, rgba, Title, tk, useSp, Vignette, Kicker, Label, Dust, Card} from '../kit';
-import {Bloch, CamRig, camLerp, orbit, project, shiftCam, Stars, Points, V3} from '../three-kit';
+import {C, DD, INTER, MONO, EIO, EOUT, EIN, clamp01, fmt, fu, lerp, mixHex, ramp, rgba, Title, tk, useSp, Vignette, Kicker, Label, Dust, utilColor} from '../kit';
+
+/*
+ * All 30 flows at once: the 16 whole-network plans the QIEA really sampled and scored, generation by generation
+ * (demo_data.json → qiea.pop_plans, recorded inside the same run the race replays). Left: the loop, the stats and
+ * the 90-Q-bit register (real population-mean P(1)). Right: the population converging from chaos to one plan.
+ */
 
 export const SWARM_DUR = 540;
 const Q = DD.qiea;
-const FT = Q.feature;
-const FI = FT.index;
-const A_END = 232; // part A → part B
-const G0 = 262; // register run starts
-const G1 = 492; // register run ends (gen 299)
+type Pop = {g: number; ch: string[]; util: number[][]; drop: number[]; mlu: number[]};
+const POP: Pop[] = Q.pop_plans;
+const NODES: {id: string; x: number; y: number}[] = DD.net.nodes;
+const LINKS: string[] = DD.net.links;
+const NI = Object.fromEntries(NODES.map((n) => [n.id, n]));
+const T = {score: 64, best: 104, rotate: 128, run0: 168, run1: 462};
 
-const asinTheta = (p: number) => Math.asin(Math.sqrt(clamp01(p))) / Math.PI;
-// generation shown in part A (non-linear: early generations get more time)
-const genA = (f: number) => Math.round(299 * Easing.in(Easing.quad)(ramp(f, 40, 196, (t) => t)));
-const genB = (f: number) => Math.round(299 * Easing.inOut(Easing.sin)(ramp(f, G0, G1, (t) => t)));
-
-const RX = 15;
-const orbPos = (fl: number, b: number): V3 => {
-  const row = (fl < 15 ? 0 : 3) + b;
-  const col = fl % 15;
-  return [(col - 7) * 0.52, (2.5 - row) * 0.52 + (fl < 15 ? 0.14 : -0.14), 0];
+// target generation over time: gen 0 is explained step by step, then the real run plays out (early gens get more time)
+const tgen = (f: number) => (f < T.run0 ? 0 : 299 * Math.pow(ramp(f, T.run0, T.run1, (t) => t), 1.7));
+const frameOfGen = (g: number) => T.run0 + Math.pow(g / 299, 1 / 1.7) * (T.run1 - T.run0);
+const popAt = (g: number): Pop => {
+  let best = POP[0];
+  for (const p of POP) if (p.g <= g + 1e-6) best = p;
+  return best;
+};
+const p1At = (g: number): number[][] => {
+  const a = Math.max(0, Math.min(299, Math.floor(g)));
+  const b = Math.min(299, a + 1);
+  const k = g - a;
+  return Q.p1[a].map((row: number[], fl: number) => row.map((v: number, i: number) => lerp(v, Q.p1[b][fl][i], k)));
 };
 const orbColor = (p: number) => (p < 0.5 ? mixHex('#3A4250', '#8F6BFF', p / 0.5) : mixHex('#8F6BFF', '#38E8FF', (p - 0.5) / 0.5));
 
-const Register: React.FC<{gen: number; o: number; tunnel: number}> = ({gen, o, tunnel}) => {
-  const f = useCurrentFrame();
-  const mesh = useMemo(() => {
-    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 20, 14), new THREE.MeshStandardMaterial({color: '#ffffff', roughness: 0.35, metalness: 0.15, emissive: '#0b1830', transparent: true}), 90);
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    return m;
-  }, []);
-  const tmp = new THREE.Object3D();
-  const col = new THREE.Color();
-  const pts: {p: V3; c: string; o?: number}[] = [];
-  const P1 = Q.p1[Math.max(0, Math.min(299, gen))];
-  for (let fl = 0; fl < 30; fl++) {
-    for (let b = 0; b < 3; b++) {
-      const i = fl * 3 + b;
-      const p = P1[fl][b];
-      const unsure = 1 - Math.abs(2 * p - 1);
-      const pos = orbPos(fl, b);
-      const wob = unsure * 0.05 * Math.sin(f * 0.5 + i * 1.3);
-      tmp.position.set(pos[0], pos[1] + wob, pos[2]);
-      const sc = (0.8 + 0.45 * Math.abs(2 * p - 1)) * (1 + 0.25 * unsure * Math.sin(f * 0.7 + i));
-      tmp.scale.setScalar(sc);
-      tmp.updateMatrix();
-      mesh.setMatrixAt(i, tmp.matrix);
-      const c = mixHex(orbColor(p), '#8F6BFF', tunnel * 0.5);
-      col.set(c);
-      mesh.setColorAt(i, col);
-      pts.push({p: [pos[0], pos[1] + wob, pos[2] - 0.05], c, o: o * (0.25 + 0.55 * (p > 0.5 ? p : 0.4 * unsure))});
-    }
-  }
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  (mesh.material as THREE.MeshStandardMaterial).opacity = o;
+const CW = 266;
+const MH = 104;
+const MiniNet: React.FC<{util: number[]; o: number; draw: number}> = ({util, o, draw}) => {
+  const sx = (x: number) => 10 + ((x - 20) / 575) * (CW - 20);
+  const sy = (y: number) => 8 + ((y - 40) / 250) * (MH - 16);
   return (
-    <group>
-      <primitive object={mesh} />
-      <Points pts={pts} size={0.75} cap={100} />
-    </group>
+    <svg width={CW} height={MH} style={{display: 'block', opacity: o}}>
+      {LINKS.map((k, i) => {
+        const [a, b] = k.split('-');
+        const A = NI[a];
+        const B = NI[b];
+        if (k === 'NY-PA') return <line key={k} x1={sx(A.x)} y1={sy(A.y)} x2={sx(B.x)} y2={sy(B.y)} stroke="#4A5361" strokeWidth={1.2} strokeDasharray="3 4" />;
+        const u = util[i] ?? 0;
+        const col = utilColor(u);
+        const w = 1.2 + 2.6 * clamp01(u / 1.2);
+        const len = Math.hypot(sx(B.x) - sx(A.x), sy(B.y) - sy(A.y));
+        return (
+          <g key={k}>
+            {u > 1 ? <line x1={sx(A.x)} y1={sy(A.y)} x2={sx(B.x)} y2={sy(B.y)} stroke={C.red} strokeOpacity={0.28} strokeWidth={w + 6} strokeLinecap="round" /> : null}
+            <line x1={sx(A.x)} y1={sy(A.y)} x2={sx(B.x)} y2={sy(B.y)} stroke={col} strokeWidth={w} strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - draw)} />
+          </g>
+        );
+      })}
+      {NODES.map((n) => (
+        <circle key={n.id} cx={sx(n.x)} cy={sy(n.y)} r={2.6} fill="#C9D3E0" />
+      ))}
+    </svg>
   );
 };
 
 const LOOP = [
-  {h: 'Measure', d: '16 plans sampled from the Q-bits'},
+  {h: 'Measure', d: 'sample 16 whole plans from the Q-bits'},
   {h: 'Score', d: 'cost J for every plan'},
-  {h: 'Rotate', d: 'Q-bits turn 0.025π toward the best'},
-  {h: 'Tunnel', d: 'stuck 25 generations? reset 15% to π/4'},
+  {h: 'Rotate', d: 'turn every Q-bit 0.025π toward the best'},
+  {h: 'Tunnel', d: 'stuck 25 generations? reset 15% to 50/50'},
 ];
 
 export const Swarm: React.FC = () => {
   const f = useCurrentFrame();
   const sp = useSp();
 
-  // ── part A: three Q-bits of one flow pick one of 8 candidate paths
-  const gA = genA(f);
-  const pA: number[] = Q.p1[gA][FI];
-  const settle = ramp(f, 196, 214, EOUT);
-  const final = [1, 0, 1].map((b) => (b ? 0.47 : 0.03));
-  const thA = pA.map((p, i) => lerp(asinTheta(p), final[i], settle));
-  const likely = pA.map((p) => (p >= 0.5 ? 1 : 0));
-  const idx = (likely[0] * 4 + likely[1] * 2 + likely[2]) % 8;
-  const outA = ramp(f, A_END - 22, A_END + 4, EIN);
-  const inA = sp(6, {damping: 18, stiffness: 90});
+  const tg = tgen(f);
+  const pop = popAt(tg);
+  const g = pop.g;
+  const costs: number[] = Q.pop_cost[g];
+  const bestI = costs.indexOf(Math.min(...costs));
+  const bestSoFar: number = Q.hist[g];
+  const gen0 = f < T.run0;
 
-  const camA = shiftCam(orbit([0, 0, 0], -0.28 + 0.0008 * f, 0.16, 11.5, 38), -3.0, -0.2);
-  const camB = shiftCam(orbit([0, 0, 0], -0.34 + 0.0005 * f, 0.08, 13, 38), -2.7, 0.62);
-  const cam = camLerp(camA, camB, ramp(f, A_END - 20, A_END + 30, EIO));
+  // the register: P(1) is 0.50 before the first rotation
+  const reg = f < T.rotate ? null : f < T.run0 ? p1At(0) : p1At(tg);
+  const regMix = f < T.run0 ? ramp(f, T.rotate, T.rotate + 26, EIO) : 1;
 
-  // ── part B: the full 90-Q-bit register
-  const gB = genB(f);
-  const inB = ramp(f, A_END - 4, A_END + 24, EOUT);
-  const tunnelGen = (Q.tunnel as number[]).find((t) => gB >= t && gB - t < 7);
-  const tunnel = tunnelGen !== undefined ? 1 - (gB - tunnelGen) / 7 : 0;
-  const loopStep = f < G0 ? -1 : f > G1 ? -1 : Math.floor(f / 5) % 3;
-  const best = Q.hist[Math.max(0, Math.min(299, gB))];
-  const lastTunnel = (Q.tunnel as number[]).filter((t) => t <= gB).pop();
-  const tunnelBanner = lastTunnel !== undefined ? 1 - ramp(f, 0, 1) * 0 : 0;
+  // tunnelling events (gens 231 and 256), shown for ~1 s each
+  const tun = (Q.tunnel as number[]).map((tgn) => ({g: tgn, a: ramp(f, frameOfGen(tgn), frameOfGen(tgn) + 4) * (1 - ramp(f, frameOfGen(tgn) + 26, frameOfGen(tgn) + 34))}));
+  const tunnel = Math.max(0, ...tun.map((t) => t.a));
+  const tunG = tun.find((t) => t.a > 0.01)?.g;
 
-  const sphX = [-2.15, 0, 2.15];
-  const sphLabels = sphX.map((x) => project(cam, [x, -1.4, 0]));
+  const step = gen0
+    ? f < T.score
+      ? 0
+      : f < T.rotate
+        ? 1
+        : 2
+    : f > T.run1
+      ? -1
+      : tunnel > 0.2
+        ? 3
+        : Math.floor(f / 5) % 3;
+
+  const final = ramp(f, T.run1 + 4, T.run1 + 26, EOUT);
+
+  // grid geometry
+  const GX = 740;
+  const GY = 296;
+  const GAPX = 14;
+  const GAPY = 12;
+  const CH = 26 + MH + 24;
 
   return (
     <AbsoluteFill style={{background: C.bg}}>
       <Dust n={60} seed={5} alpha={0.3} />
-      <ThreeCanvas width={1920} height={1080} camera={{fov: 38, position: [0, 0, 9]}} gl={{antialias: true}}>
-        <color attach="background" args={['#07080B']} />
-        <ambientLight intensity={0.7} />
-        <directionalLight position={[3, 5, 4]} intensity={1.6} />
-        <CamRig cam={cam} />
-        <Stars n={400} spread={[40, 24, 30]} center={[0, 0, -10]} size={0.08} opacity={0.45} />
-        {f < A_END + 6
-          ? sphX.map((x, i) => (
-              <Bloch key={i} pos={[x, 0, 0]} R={0.9} thetaPi={thA[i]} appear={clamp01(inA) * (1 - outA)} shimmer={1 - settle} color={settle > 0.5 && [1, 0, 1][i] === 0 ? '#C9D3E0' : C.cyan} />
-            ))
-          : null}
-        {inB > 0 ? <Register gen={gB} o={inB} tunnel={tunnel} /> : null}
-      </ThreeCanvas>
-      <Vignette k={0.7} />
+      <AbsoluteFill style={{background: `radial-gradient(ellipse 60% 55% at 68% 60%, ${rgba(C.blue, 0.08)}, transparent 70%)`}} />
 
       <Kicker num="02" text="THE QUANTUM-INSPIRED IDEA" start={-30} end={SWARM_DUR + 20} />
+      <Title
+        lines={[tk('All 30 flows. 16 whole plans a generation.'), [{w: 'Score,'}, {w: 'rotate,'}, {w: 'repeat.', c: C.cyan, glow: true}]]}
+        start={6}
+        size={58}
+        y={140}
+      />
 
-      {/* ── part A overlays */}
-      <Title lines={[tk('Three Q-bits per flow'), [{w: 'pick'}, {w: '1'}, {w: 'of'}, {w: '8', c: C.cyan, glow: true}, {w: 'paths.'}]]} start={8} end={A_END - 8} size={64} y={140} />
-      <div style={{position: 'absolute', left: 120, top: 344, width: 780, ...fu(sp(20, {damping: 200}), outA)}}>
-        <Label size={19} style={{marginBottom: 14, whiteSpace: 'nowrap'}}>
-          Flow NY → WA · {FT.gbps} Gbps · 8 paths from Yen’s algorithm
-        </Label>
-        {FT.cands.map((c: {path: string[]; ms: number}, i: number) => {
-          const on = i === idx && f < 196;
-          const win = i === FT.chosen && settle > 0.5;
-          const hot = c.path.join('-').includes('PA-IL') || c.path.join('-').includes('IL-PA');
-          const p = sp(26 + i * 3, {damping: 200});
-          return (
-            <div
-              key={i}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 18,
-                height: 56,
-                marginBottom: 6,
-                paddingLeft: 12,
-                borderRadius: 12,
-                background: win ? rgba(C.cyan, 0.14) : on ? 'rgba(255,255,255,0.06)' : 'transparent',
-                border: `1.5px solid ${win ? rgba(C.cyan, 0.7) : on ? 'rgba(255,255,255,0.18)' : 'transparent'}`,
-                boxShadow: win ? `0 0 30px ${rgba(C.cyan, 0.25)}` : 'none',
-                opacity: clamp01(p) * (settle > 0.5 && !win ? 0.45 : 1),
-              }}
-            >
-              <span style={{fontFamily: MONO, fontSize: 24, fontWeight: 700, color: win || on ? C.cyan : C.sec, width: 64}}>{i.toString(2).padStart(3, '0')}</span>
-              <span style={{fontFamily: MONO, fontSize: 22, color: win ? C.text : '#AEB6C2', flex: 1, whiteSpace: 'nowrap'}}>
-                {c.path.map((n, k) => (
-                  <React.Fragment key={k}>
-                    {k ? <span style={{color: C.faint}}>–</span> : null}
-                    <span style={{color: hot && ((n === 'IL' && (c.path[k - 1] === 'PA' || c.path[k + 1] === 'PA')) || (n === 'PA' && (c.path[k - 1] === 'IL' || c.path[k + 1] === 'IL'))) ? C.red : undefined}}>{n}</span>
-                  </React.Fragment>
-                ))}
-              </span>
-              <span style={{fontFamily: MONO, fontSize: 21, color: C.sec, width: 120, textAlign: 'right', paddingRight: 16, whiteSpace: 'nowrap'}}>{c.ms.toFixed(1)} ms</span>
-            </div>
-          );
-        })}
-      </div>
-      {sphLabels.map((l, i) => (
-        <div key={i} style={{position: 'absolute', left: l.x, top: l.y, transform: 'translate(-50%, 0)', textAlign: 'center', ...fu(sp(30 + i * 4, {damping: 200}), outA)}}>
-          <div style={{fontFamily: MONO, fontSize: 64, fontWeight: 700, color: settle > 0.5 ? ([1, 0, 1][i] ? C.cyan : C.text) : '#8F6BFF', lineHeight: 1}}>
-            {settle > 0.5 ? [1, 0, 1][i] : likely[i] ? '1?' : '0?'}
-          </div>
-          <div style={{fontFamily: MONO, fontSize: 20, color: C.sec, marginTop: 8, whiteSpace: 'nowrap'}}>
-            Q-bit {i + 1} · P(1) {pA[i].toFixed(2)}
+      {/* stats */}
+      <div style={{position: 'absolute', left: 120, top: 300, display: 'flex', gap: 46, fontFamily: MONO, ...fu(sp(20, {damping: 200}))}}>
+        <div>
+          <Label size={17}>Generation</Label>
+          <div style={{fontSize: 52, fontWeight: 700, color: C.text, fontVariantNumeric: 'tabular-nums', marginTop: 6}}>
+            {g + 1}
+            <span style={{fontSize: 24, color: C.dim}}> / 300</span>
           </div>
         </div>
-      ))}
-      <div style={{position: 'absolute', right: 120, top: 160, textAlign: 'right', fontFamily: MONO, ...fu(sp(30, {damping: 200}), outA)}}>
-        <Label size={19}>Generation</Label>
-        <div style={{fontSize: 64, fontWeight: 700, color: C.text, fontVariantNumeric: 'tabular-nums', marginTop: 6}}>{gA}</div>
-      </div>
-      <div style={{position: 'absolute', right: 120, top: 870, textAlign: 'right', ...fu(sp(200, {damping: 22}), outA)}}>
-        <div style={{fontFamily: INTER, fontSize: 36, fontWeight: 650, color: C.text}}>
-          101 → path #5 · <span style={{color: C.cyan}}>avoids the 115% IL–PA link</span>
+        <div>
+          <Label size={17}>Plans scored</Label>
+          <div style={{fontSize: 52, fontWeight: 700, color: C.text, fontVariantNumeric: 'tabular-nums', marginTop: 6}}>{fmt((g + 1) * 16)}</div>
+        </div>
+        <div>
+          <Label size={17} color={C.cyan}>Best J</Label>
+          <div style={{fontSize: 52, fontWeight: 700, color: C.cyan, fontVariantNumeric: 'tabular-nums', marginTop: 6, textShadow: `0 0 24px ${rgba(C.cyan, 0.4)}`}}>
+            {f < T.best ? '—' : fmt(bestSoFar, bestSoFar < 100 ? 1 : 0)}
+          </div>
         </div>
       </div>
 
-      {/* ── part B overlays */}
-      <Title lines={[tk('90 Q-bits. 16 plans a generation.'), [{w: 'The'}, {w: 'swarm'}, {w: 'collapses', c: C.cyan, glow: true}, {w: 'onto'}, {w: 'a'}, {w: 'plan.'}]]} start={A_END + 6} size={58} y={140} />
-      <div style={{position: 'absolute', left: 120, top: 340, width: 560}}>
+      {/* the loop */}
+      <div style={{position: 'absolute', left: 120, top: 430, width: 580}}>
+        <div style={{position: 'absolute', left: 8, top: 16, width: 2, height: 236, background: `linear-gradient(${rgba(C.cyan, 0.5)}, ${rgba(C.amber, 0.45)})`}} />
         {LOOP.map((s, i) => {
-          const p = sp(A_END + 20 + i * 6, {damping: 200});
-          const on = i === loopStep || (i === 3 && tunnel > 0);
+          const p = sp(26 + i * 6, {damping: 200});
+          const on = i === step;
           const col = i === 3 ? C.amber : C.cyan;
           return (
-            <div key={i} style={{position: 'relative', display: 'flex', gap: 22, alignItems: 'center', marginBottom: 22, ...fu(p), opacity: clamp01(p) * (on ? 1 : 0.5)}}>
-              <div style={{width: 18, height: 18, borderRadius: 9, flex: '0 0 18px', background: on ? col : 'transparent', border: `2px solid ${col}`, boxShadow: on ? `0 0 20px ${col}` : 'none'}} />
+            <div key={i} style={{position: 'relative', display: 'flex', gap: 22, alignItems: 'center', marginBottom: 14, ...fu(p), opacity: clamp01(p) * (on ? 1 : 0.5)}}>
+              <div style={{width: 18, height: 18, borderRadius: 9, flex: '0 0 18px', background: on ? col : C.bg, border: `2px solid ${col}`, boxShadow: on ? `0 0 20px ${col}` : 'none'}} />
               <div>
-                <div style={{fontFamily: INTER, fontSize: 34, fontWeight: 650, color: on ? C.text : '#AEB6C2'}}>{s.h}</div>
-                <div style={{fontFamily: INTER, fontSize: 24, color: C.sec, marginTop: 2}}>{s.d}</div>
+                <div style={{fontFamily: INTER, fontSize: 32, fontWeight: 650, color: on ? C.text : '#AEB6C2'}}>{s.h}</div>
+                <div style={{fontFamily: INTER, fontSize: 22, color: C.sec, marginTop: 1}}>{s.d}</div>
               </div>
             </div>
           );
         })}
-        <div style={{position: 'absolute', left: 8, top: 18, width: 2, height: 330, background: `linear-gradient(${rgba(C.cyan, 0.5)}, ${rgba(C.amber, 0.4)})`, zIndex: -1, opacity: inB}} />
       </div>
 
-      <div style={{position: 'absolute', right: 120, top: 290, display: 'flex', gap: 56, textAlign: 'right', fontFamily: MONO, ...fu(ramp(f, A_END + 10, A_END + 30))}}>
-        <div>
-          <Label size={19}>Generation</Label>
-          <div style={{fontSize: 60, fontWeight: 700, color: C.text, fontVariantNumeric: 'tabular-nums', marginTop: 6}}>{gB + 1}<span style={{fontSize: 28, color: C.dim}}> / 300</span></div>
+      {/* the 90-Q-bit register */}
+      <div style={{position: 'absolute', left: 120, top: 752, width: 560, ...fu(sp(40, {damping: 200}))}}>
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline'}}>
+          <Label size={17}>90 Q-bits · P(1)</Label>
+          <span style={{fontFamily: MONO, fontSize: 17, color: tunnel > 0.05 ? C.amber : C.dim, whiteSpace: 'nowrap'}}>
+            {tunnel > 0.05 ? `⟲ gen ${tunG}: tunnelling` : 'grey 0 · violet unsure · cyan 1'}
+          </span>
         </div>
-        <div>
-          <Label size={19}>Plans scored</Label>
-          <div style={{fontSize: 60, fontWeight: 700, color: C.text, fontVariantNumeric: 'tabular-nums', marginTop: 6}}>{fmt((gB + 1) * 16)}</div>
-        </div>
-        <div>
-          <Label size={19}>Best J</Label>
-          <div style={{fontSize: 60, fontWeight: 700, color: C.cyan, fontVariantNumeric: 'tabular-nums', marginTop: 6}}>{best.toFixed(1)}</div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-end',
+            gap: 2,
+            height: 64,
+            marginTop: 10,
+            padding: '6px 6px',
+            borderRadius: 10,
+            background: 'rgba(255,255,255,0.03)',
+            border: `1px solid ${step === 2 ? rgba(C.cyan, 0.55) : tunnel > 0.05 ? rgba(C.amber, 0.7) : 'rgba(255,255,255,0.08)'}`,
+            boxShadow: step === 2 && gen0 ? `0 0 26px ${rgba(C.cyan, 0.3)}` : tunnel > 0.05 ? `0 0 26px ${rgba(C.amber, 0.3 * tunnel)}` : 'none',
+          }}
+        >
+          {Array.from({length: 90}, (_, i) => {
+            const fl = Math.floor(i / 3);
+            const b = i % 3;
+            const v = reg ? lerp(0.5, reg[fl][b], regMix) : 0.5;
+            const unsure = 1 - Math.abs(2 * v - 1);
+            const reset = tunnel > 0.05 && unsure > 0.75;
+            return <div key={i} style={{flex: 1, height: `${12 + 88 * v}%`, borderRadius: 2, background: reset ? C.amber : orbColor(v), opacity: 0.55 + 0.45 * (1 - unsure * 0.5)}} />;
+          })}
         </div>
       </div>
 
-      {lastTunnel !== undefined ? (
-        <div style={{position: 'absolute', right: 120, top: 836, textAlign: 'right', fontFamily: MONO, fontSize: 24, color: C.amber, opacity: tunnelBanner * (0.6 + 0.4 * tunnel), whiteSpace: 'nowrap'}}>
-          ⟲ tunnelling at gen {(Q.tunnel as number[]).filter((t) => t <= gB).join(' & ')} · 15% of Q-bits back to π/4
+      {/* cost */}
+      <div style={{position: 'absolute', left: 120, top: 880, width: 560, padding: '16px 22px', borderRadius: 16, background: 'rgba(14,18,25,0.85)', border: `1px solid ${rgba(C.blue, 0.3)}`, ...fu(sp(50, {damping: 200}))}}>
+        <Label size={16} color={C.blue}>
+          Cost J (lower is better)
+        </Label>
+        <div style={{fontFamily: MONO, fontSize: 21, color: C.text, marginTop: 8, lineHeight: 1.45}}>
+          latency + 100·max(0, MLU − 0.8)
+          <br />+ 50·dropped Gbps + 20·SLA overshoot
         </div>
-      ) : null}
+      </div>
 
-      <div style={{position: 'absolute', left: 120, right: 120, top: 884, ...fu(ramp(f, A_END + 40, A_END + 60))}}>
-        <div style={{display: 'flex', alignItems: 'center', gap: 30, padding: '22px 30px', borderRadius: 18, background: 'rgba(14,18,25,0.85)', border: `1px solid ${rgba(C.blue, 0.3)}`}}>
-          <Label size={19} color={C.blue}>
-            Cost
-          </Label>
-          <div style={{fontFamily: MONO, fontSize: 27, color: C.text, whiteSpace: 'nowrap'}}>
-            J = traffic-weighted latency + 100·max(0, MLU − 0.8) + 50·dropped Gbps + 20·SLA overshoot
+      {/* the population: 16 real plans */}
+      {Array.from({length: 16}, (_, i) => {
+        const col = i % 4;
+        const row = Math.floor(i / 4);
+        const x = GX + col * (CW + GAPX);
+        const y = GY + row * (CH + GAPY);
+        const pin = sp(8 + i * 2.2, {damping: 18, stiffness: 120});
+        const draw = ramp(f, 14 + i * 2.2, 44 + i * 2.2, EOUT);
+        const isBest = i === bestI && f >= T.best;
+        const scoreP = gen0 ? ramp(f, T.score + i * 1.2, T.score + 24 + i * 1.2, EOUT) : 1;
+        const J = costs[i] * scoreP;
+        const mlu = pop.mlu[i];
+        const dimmed = (gen0 && f >= T.best && !isBest ? 0.5 : 1) * (isBest ? 1 : 1 - 0.35 * final);
+        const flash = gen0 ? 0 : clamp01(1 - (tg - g) / 4) * 0; // (kept static between recorded generations)
+        return (
+          <div
+            key={i}
+            style={{
+              position: 'absolute',
+              left: x,
+              top: y,
+              width: CW,
+              height: CH,
+              boxSizing: 'border-box',
+              borderRadius: 14,
+              background: isBest ? rgba(C.cyan, 0.08) : 'rgba(16,20,28,0.78)',
+              border: `1.5px solid ${isBest ? rgba(C.cyan, 0.85) : 'rgba(255,255,255,0.07)'}`,
+              boxShadow: isBest ? `0 0 34px ${rgba(C.cyan, 0.35)}` : 'none',
+              opacity: clamp01(pin) * dimmed + flash,
+              transform: `scale(${0.86 + 0.14 * clamp01(pin)})`,
+            }}
+          >
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '6px 12px 0'}}>
+              <span style={{fontFamily: MONO, fontSize: 14, color: isBest ? C.cyan : C.dim, letterSpacing: '0.1em', fontWeight: 600}}>{isBest ? '★ BEST' : `PLAN ${String(i + 1).padStart(2, '0')}`}</span>
+              <span style={{fontFamily: MONO, fontSize: 19, fontWeight: 700, color: isBest ? C.cyan : f < T.score ? C.faint : C.text, fontVariantNumeric: 'tabular-nums'}}>
+                {f < T.score ? 'J ···' : `J ${fmt(J, J < 100 ? 1 : 0)}`}
+              </span>
+            </div>
+            <MiniNet util={pop.util[i]} o={1} draw={draw} />
+            <div style={{padding: '0 12px', fontFamily: MONO, fontSize: 15, color: f < T.score ? C.faint : mlu > 1 ? C.red : mlu > 0.9 ? C.amber : C.green, whiteSpace: 'nowrap'}}>
+              busiest link {Math.round(mlu * 100)}%
+            </div>
           </div>
-        </div>
+        );
+      })}
+
+      {/* gen-0 callouts */}
+      <div style={{position: 'absolute', right: 120, top: 236, fontFamily: INTER, fontSize: 26, fontWeight: 560, color: C.sec, textAlign: 'right', ...fu(ramp(f, 16, 30), ramp(f, T.run0 - 10, T.run0))}}>
+        {f < T.score ? 'Generation 1: sixteen random-looking plans' : f < T.rotate ? (
+          <>
+            Scored. <span style={{color: C.cyan}}>The best one</span> steers the Q-bits.
+          </>
+        ) : (
+          <>
+            Every Q-bit turns <span style={{color: C.cyan}}>toward the best plan’s bits</span>.
+          </>
+        )}
       </div>
-      <div style={{position: 'absolute', left: 760, top: 838, fontFamily: MONO, fontSize: 20, color: C.dim, letterSpacing: '0.06em', ...fu(ramp(f, A_END + 30, A_END + 50), lastTunnel !== undefined ? 1 : 0)}}>
-        COLOUR = P(1) · GREY 0 · VIOLET UNDECIDED · CYAN 1
+
+      {/* end state */}
+      <div style={{position: 'absolute', right: 120, top: 236, fontFamily: INTER, fontSize: 28, fontWeight: 600, color: C.text, textAlign: 'right', whiteSpace: 'nowrap', ...fu(final)}}>
+        Converged. <span style={{color: C.cyan}}>Best plan J {Q.hist[299]}</span>
+        <span style={{fontFamily: MONO, fontSize: 22, color: C.sec}}>
+          {' '}
+          · {Q.best_drop[299].toFixed(2)} Gbps dropped · busiest link {Math.round(Q.best_mlu[299] * 100)}%
+        </span>
       </div>
+      <Vignette k={0.5} />
     </AbsoluteFill>
   );
 };

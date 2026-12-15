@@ -20,12 +20,12 @@ const camAt = (f: number): CamSpec => {
   const ny = npos('NY');
   const pa = npos('PA');
   const mid: [number, number, number] = [(ny[0] + pa[0]) / 2, 0, (ny[2] + pa[2]) / 2];
-  const near = orbit([mid[0] - 1.0, 0, mid[2] - 1.3], 0.3, 0.74, 11.2, 40);
+  const near = orbit([mid[0] - 1.0, 0, mid[2] - 1.3], 0.3, 0.74, 12.8, 40);
   const push = ramp(f, T.cut - 26, T.cut + 6, EIO) * (1 - ramp(f, T.plan - 30, T.plan + 30, EIO));
   cam = camLerp(cam, near, push);
   // wide, network slides to the right for the combinatorics beat
-  const wide = orbit([-6.4, 0, -0.4], 0.1 + 0.0004 * f, 0.8, 21, 40);
-  cam = camLerp(cam, wide, ramp(f, T.plan - 10, T.plan + 50, EIO));
+  const wide = orbit([-5.8, 0, -0.4], 0.1 + 0.0004 * f, 0.8, 25, 40);
+  cam = camLerp(cam, wide, ramp(f, T.plan - 40, T.plan + 24, EIO));
   // dive into NY for the match cut
   const nyp = npos('NY');
   const dive: CamSpec = {pos: [nyp[0] + 0.25, 0.9, nyp[2] + 0.9], target: [nyp[0], 0, nyp[2]], fov: 40};
@@ -60,9 +60,9 @@ export const Problem: React.FC = () => {
   const traffic = 100 + 50 * surge;
 
   // combinatorics beat
-  const pc = sp(T.plan + 40, {damping: 22, stiffness: 110});
+  const pc = sp(T.plan + 2, {damping: 22, stiffness: 110});
   const qc = ramp(f, T.dive - 10, T.dive + 14, EIN);
-  const digits = Math.floor(ramp(f, T.plan + 70, T.plan + 150, (t) => t) * DIG.length);
+  const digits = Math.floor(ramp(f, T.plan + 36, T.plan + 116, (t) => t) * DIG.length);
 
   const whiteOut = ramp(f, PROBLEM_DUR - 26, PROBLEM_DUR, Easing.in(Easing.quad));
 
@@ -168,14 +168,14 @@ export const Problem: React.FC = () => {
           {DIG.slice(0, digits)}
           <span style={{opacity: digits < DIG.length && f % 14 < 7 ? 1 : 0, color: C.cyan}}>▍</span>
         </div>
-        <div style={{marginTop: 34, fontFamily: INTER, fontSize: 32, fontWeight: 500, color: C.text, lineHeight: 1.35, ...fu(sp(T.plan + 150, {damping: 200}))}}>
+        <div style={{marginTop: 34, fontFamily: INTER, fontSize: 32, fontWeight: 500, color: C.text, lineHeight: 1.35, ...fu(sp(T.plan + 118, {damping: 200}))}}>
           Every choice shifts load onto every other link.
           <br />
           <span style={{color: C.sec}}>Too many to check. Too coupled to guess.</span>
         </div>
       </div>
 
-      <LightStreak at={T.plan + 34} dur={40} />
+      <LightStreak at={T.plan + 4} dur={40} />
       <AbsoluteFill style={{background: '#EAF6FF', opacity: whiteOut * 0.92, pointerEvents: 'none'}} />
     </AbsoluteFill>
   );

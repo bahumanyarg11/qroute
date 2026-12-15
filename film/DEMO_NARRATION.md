@@ -11,8 +11,8 @@ The film (`QRouteDemo`, `deliverables/QRoute_Demo_3min.mp4`) is silent. We narra
 |---|---|---|---|
 | 0:00 | Cold open | B | A fibre snaps; 2.18 → 0.00 Gbps; Q-Route logo |
 | 0:12 | The problem | B | 3D NSFNET backbone, surge, fibre cut, 8³⁰ plans |
-| 0:37 | One Q-bit | H | Bloch sphere: superposition, measure, rotate, clamp |
-| 0:52 | The swarm | H | 3 Q-bits pick 1 of 8 paths; 90-Q-bit register; tunnelling |
+| 0:37 | All eight routes at once | H | Flow NY → WA: 8 candidate routes float over the map; samples flash; real generations swing the odds to route 5 |
+| 0:52 | Sixteen plans a generation | H | The 16 real plans of each generation, scored; 90-Q-bit register; tunnelling; converged at J 42.4 |
 | 1:10 | The race | H | Dijkstra vs Q-Route live, all 4,800 plans plotted |
 | 1:31 | LLM intent layer | H | English → rules → guard → re-plan |
 | 1:45 | One engine | B | Four use-case cards |
@@ -40,17 +40,20 @@ The film (`QRouteDemo`, `deliverables/QRoute_Demo_3min.mp4`) is silent. We narra
 > Then the fibre is cut. OSPF re-converges, and simply moves the jam.
 > Why not re-plan every flow together? Eight to the power thirty. About ten to the twenty-seven plans. Too many to check.
 
-### 0:37 – 0:52 · One Q-bit · H
+### 0:37 – 0:52 · All eight routes at once · H
 
-> We borrow one idea from quantum computing, and run it on a laptop.
-> A Q-bit starts fifty-fifty. Sampling gives a 0 or a 1.
-> A gate rotates it toward the best plan. A clamp keeps it exploring.
+> Here's the quantum-inspired idea: don't pick one route, hold all eight at once.
+> Three Q-bits per flow give eight routes. Sampling picks one.
+> Each generation the Q-bits rotate toward the best plan, and route five, around the jam, takes over.
+> A clamp keeps it exploring.
 
-### 0:52 – 1:10 · The swarm · H
+*(Real data: around generation 168 the odds swing from route 7 to route 5. Point at it if there's time.)*
 
-> Three Q-bits per flow pick one of eight paths. Here they settle on one-zero-one: path five, around the overloaded link.
-> Ninety Q-bits, sixteen plans a generation.
-> If progress stalls for twenty-five generations, fifteen percent of the Q-bits reset. That's tunnelling.
+### 0:52 – 1:10 · Sixteen plans a generation · H
+
+> Now all thirty flows. Ninety Q-bits sample sixteen whole plans every generation, and each one is scored.
+> The Q-bits rotate toward the best. Stuck for twenty-five generations? Fifteen percent reset: tunnelling.
+> Sixteen red guesses become one plan: zero gigabits dropped.
 
 ### 1:10 – 1:31 · The race · H
 
@@ -103,4 +106,4 @@ The film (`QRouteDemo`, `deliverables/QRoute_Demo_3min.mp4`) is silent. We narra
 
 **Word count:** about 395 words over 180 seconds, an average of about 132 a minute.
 
-**If we're running long:** drop the second sentence of the swarm block and the last sentence of the race block.
+**If we're running long:** drop the tunnelling sentence of the sixteen-plans block and the last sentence of the race block.
