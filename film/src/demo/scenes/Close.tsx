@@ -69,7 +69,7 @@ export const Close: React.FC = () => {
           </div>
           <div style={{marginTop: 30, fontFamily: INTER, fontSize: 36, fontWeight: 520, color: '#C9D1DC', ...fu(logoP)}}>Quantum-inspired network routing</div>
           <div style={{marginTop: 54, fontFamily: INTER, fontSize: 34, fontWeight: 620, color: C.text, letterSpacing: '-0.01em', whiteSpace: 'nowrap', ...fu(sp(LOGO + 52, {damping: 200}))}}>
-            Bahumanya R G <span style={{color: C.faint, margin: '0 18px'}}>·</span> Harshith V M <span style={{color: C.faint, margin: '0 18px'}}>·</span> Cheritha Kaiwar
+            Bahumanya R G <span style={{color: C.faint, margin: '0 18px'}}>·</span> Harshith V M
           </div>
           <div style={{marginTop: 14, fontFamily: INTER, fontSize: 27, color: C.sec, whiteSpace: 'nowrap', ...fu(sp(LOGO + 62, {damping: 200}))}}>
             RV College of Engineering, Bengaluru <span style={{color: C.faint, margin: '0 14px'}}>·</span> Infosys Hack-AI-Thon 2026 <span style={{color: C.faint, margin: '0 14px'}}>·</span> ET-08
