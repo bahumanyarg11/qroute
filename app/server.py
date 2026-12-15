@@ -3,7 +3,7 @@
 Every endpoint the Android app uses keeps its original request/response shape; new behaviour is opt-in through
 optional fields (e.g. `control`, `trace`, per-domain parameters) and new routes.
 """
-import json, pathlib, re, sys
+import json, os, pathlib, re, sys
 from typing import Optional
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -16,6 +16,11 @@ sys.path.insert(0, str(HERE))   # Vercel imports this file directly, without app
 import engine, llm, domains  # noqa: E402
 app = FastAPI(title='Q-Route Console')
 app.mount('/static', StaticFiles(directory=HERE / 'static'), name='static')
+# Large media (the 3-minute film) lives in /public, which Vercel serves from its CDN at /media/...
+# Locally there is no CDN, so serve the same folder here. Never mounted on Vercel.
+PUBLIC_MEDIA = HERE.parent / 'public' / 'media'
+if not os.environ.get('VERCEL') and PUBLIC_MEDIA.is_dir():
+    app.mount('/media', StaticFiles(directory=PUBLIC_MEDIA), name='media')
 LAST = {}    # single-operator demo: last scenario / constraints / result (the new UI also sends what it needs, so it works statelessly)
 CASES = {}
 

@@ -1,7 +1,7 @@
 # Q-Route — quantum-inspired network route optimizer
 
 **Team ReZero · R V College of Engineering, Bengaluru** — Infosys IGNITE ENG NEXT 2026 Hack-AI-Thon, problem ET-08.
-Bahumanya R G (lead), Harshith V M, Cheritha Kaiwar.
+Bahumanya R G (lead), Harshith V M.
 
 A quantum-inspired evolutionary algorithm (QIEA: Q-bit superposition, measurement, rotation gates — simulated on a CPU)
 re-plans all traffic flows jointly after surges and fibre cuts, raced live against classical Dijkstra/OSPF routing.
@@ -82,12 +82,12 @@ Say it plainly if asked: these are small proof-of-concept models (optimisation d
 ## 5-minute pitch (who says what)
 1. **Bahumanya** — slide 1 (15 s): team, ET-08, the hook: *Dijkstra drops 2.2 Gbps; Q-Route drops zero in 0.4 s.*
 2. **Harshith** — slide 2 (35 s): shortest path is load-blind; fibre cut; 10²⁷ route sets.
-3. **Cheritha** — slide 3 (30 s): what Q-Route does in one sentence.
+3. **Bahumanya** — slide 3 (30 s): what Q-Route does in one sentence.
 4. **Bahumanya** — slide 4 (35 s): architecture, numbers 1–7; "the LLM never writes routes".
 5. **Harshith** — slides 5–6 (45 s): where AI acts; the quantum-inspired loop (superposition → measure → score → rotate).
 6. **Bahumanya** — slide 7 (25 s): benchmark; honest trade-off (+1 ms latency, zero loss).
-7. **Cheritha drives the console, Bahumanya narrates** (90 s): press **D** (Present) — or by hand: surge slider → click NY–PA → type intent → Parse → click CA1→PA in the list → Ask why.
-8. **Cheritha** — slide 9 (20 s): works now vs. next; security.
+7. **Harshith drives the live demo, Bahumanya narrates** (90 s): press **D** (Present) — or by hand: surge slider → click NY–PA → type intent → Parse → click CA1→PA in the list → Ask why.
+8. **Harshith** — slide 9 (20 s): works now vs. next; security.
 
 The talk track is in each slide's speaker notes.
 

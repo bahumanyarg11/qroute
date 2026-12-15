@@ -1,4 +1,4 @@
-/* Q-Route use cases: hub + one deep, deep-linkable page per case (#/cases/<name>[/<section>]).
+/* Q-Route live demo: one deep, deep-linkable page per problem (#/demo/<name>[/<section>]); network itself runs in the console.
    window.QCases = { hub(page), build(page, name), mount(page, name, sec), leave(), title(name), scrollTo(sec) } */
 (function () {
   const { h, $, $$, api, esc, nf, ms, C } = QK;
@@ -12,7 +12,7 @@
     const grid = $('#hubGrid', page), tb = $('#cmpTable', page);
     if (!grid || grid.dataset.built) return; grid.dataset.built = 1;
     ORDER.forEach(n => { const d = D(n);
-      grid.append(h('a', { class: 'card spot hubc', href: `#/cases/${n}`, 'data-r': true, 'data-case': n }, [
+      grid.append(h('a', { class: 'card spot hubc', href: `#/demo/${n}`, 'data-r': true, 'data-case': n }, [
         h('div', { class: 'hk', html: `<span>0${d.n} · ${esc(d.tag)}</span><svg class="i"><use href="#i-arrow"/></svg>` }),
         h('div', { class: 'hico', html: d.icon || '' }),
         h('h3', { class: 'h3', text: d.title }), h('p', { text: d.sub }),
@@ -27,7 +27,7 @@
     const space = v => { v = String(v); let m = v.match(/^10\^([\d.]+)$/); if (m) return `10<sup>${m[1]}</sup>`; m = v.match(/^([\d.]+)e\+?(\d+)$/); return m ? `${m[1]} × 10<sup>${+m[2]}</sup>` : esc(v); };
     tb.append(h('tr', {}, ['Use case', 'Encoding', 'Search space', 'Metric', 'Classical', 'Random search', 'Q-Route', 'Time · evaluations'].map(t => h('th', { text: t }))));
     ORDER.forEach(n => { const s = S[n], d = D(n); if (!s) return;
-      tb.append(h('tr', {}, [h('td', { html: `<a href="#/cases/${n}" class="tlink">${esc(s.title)}</a><small>vs ${esc(s.baseline)}</small>` }), h('td', { html: `${esc(s.items)}<small>${s.qbits} Q-bits (${s.bits} each)</small>` }),
+      tb.append(h('tr', {}, [h('td', { html: `<a href="#/demo/${n}" class="tlink">${esc(s.title)}</a><small>vs ${esc(s.baseline)}</small>` }), h('td', { html: `${esc(s.items)}<small>${s.qbits} Q-bits (${s.bits} each)</small>` }),
         h('td', { class: 'mono', html: space(s.space) }), h('td', { text: s.metric }),
         h('td', { class: 'mono', text: d.fmtSum(s.classical) }), h('td', { class: 'mono wa', text: d.fmtSum(s.random) + (s.random_note ? ' *' : '') }),
         h('td', { class: 'mono q', text: d.fmtSum(s.qiea) }), h('td', { class: 'mono', html: `${s.time_s.toFixed(2)} s<small>${nf(s.evals)} evals</small>` })])); });
@@ -43,15 +43,14 @@
     const head = (eyebrow, title, mut, lead) => h('div', { class: 'sec-head' }, [h('span', { class: 'eyebrow', 'data-r': true, html: `<i></i>${esc(eyebrow)}` }),
       h('h2', { class: 'h2', 'data-split': true, html: esc(title) + (mut ? ` <span class="mut">${esc(mut)}</span>` : '') }), lead ? h('p', { class: 'lead', 'data-r': true, html: lead }) : null]);
     const hero = h('div', { class: 'cs-hero' }, [h('div', { class: 'wrap cs-hw' }, [
-      h('div', {}, [h('a', { class: 'crumb', href: '#/cases', 'data-h': true, html: '<svg class="i" style="transform:rotate(180deg)"><use href="#i-arrow"/></svg>All use cases' }),
-        h('span', { class: 'eyebrow', 'data-h': true, html: `<i></i>0${d.n} / 05 · ${esc(d.tag)}` }),
+      h('div', {}, [h('span', { class: 'eyebrow', 'data-h': true, html: `<i></i>Live demo · problem 0${d.n} of 05 · ${esc(d.tag)}` }),
         h('h1', { class: 'h1 cs-title', 'data-split': true, html: d.headline }),
         h('p', { class: 'lead', 'data-h': true, text: d.lead }),
         h('div', { class: 'ctas', 'data-h': true }, [h('button', { class: 'btn pri lg mag', type: 'button', onclick: () => scrollTo('lab'), html: 'Open the live lab <svg class="i arr"><use href="#i-arrow"/></svg>' }),
           h('button', { class: 'btn lg mag', type: 'button', onclick: () => scrollTo('encoding'), text: 'How it is encoded' })])]),
       h('div', { class: 'cs-res', 'data-h': true, id: 'csRes' }, [h('div', { class: 'mut', text: 'Loading the measured result…' })])])]);
     const nav = h('nav', { class: 'cs-nav', id: 'csNav', 'aria-label': 'Sections' }, [h('div', { class: 'wrap' }, [h('b', { text: d.title }),
-      h('div', { class: 'cs-nl' }, SEC.map(([id, t]) => h('button', { type: 'button', 'data-go': id, onclick: () => scrollTo(id), text: t })))])]);
+      h('div', { class: 'cs-nl' }, SEC.map(([id, t], i) => h('button', { type: 'button', 'data-go': id, onclick: () => scrollTo(id), html: `<span class="sn">${i + 1}</span>${esc(t)}` })))])]);
     const problem = sec('problem', [h('div', { class: 'wrap' }, [head('The problem', d.problemTitle, d.problemMut),
       h('div', { class: 'cs-prob' }, [h('div', { class: 'cs-ptext', 'data-r': true }, d.problem.map(p => h('p', { html: p }))),
         h('div', { class: 'card cs-facts', 'data-r': true }, [h('div', { class: 'lab', html: '<span>This instance</span>' }), h('dl', { id: 'csFacts' })])]),
@@ -82,10 +81,10 @@
         h('div', { class: 'cs-exb' }, [h('button', { class: 'btn ac', id: 'csExpBtn', type: 'button', html: '<svg class="i" style="width:16px;height:16px"><use href="#i-enter"/></svg>Explain this result' }),
           h('button', { class: 'btn', id: 'csJson', type: 'button', text: 'Export JSON' }), h('button', { class: 'btn', id: 'csCsv', type: 'button', text: 'Export CSV' })])]),
         h('div', { class: 'card cs-honest', 'data-r': true }, [h('b', { text: 'Honest scale' }), h('p', { html: d.honest })])])])]);
-    const foot = h('div', { class: 'wrap cs-pn' }, [h('a', { class: 'card spot', href: `#/cases/${prev}`, html: `<span>← Previous</span><b>${esc(D(prev).title)}</b>` }),
-      h('a', { class: 'card spot', href: `#/cases/${next}`, html: `<span>Next →</span><b>${esc(D(next).title)}</b>` })]);
+    const foot = h('div', { class: 'wrap cs-pn' }, [h('a', { class: 'card spot', href: `#/demo/${prev}`, html: `<span>← Previous problem</span><b>${esc(D(prev).title)}</b>` }),
+      h('a', { class: 'card spot', href: `#/demo/${next}`, html: `<span>Next problem →</span><b>${esc(D(next).title)}</b>` })]);
     page.append(hero, nav, problem, enc, cost, lab, search, explain, foot,
-      h('footer', {}, [h('div', { class: 'wrap' }, [h('span', { text: `Q-Route Engine · ${d.title}` }), h('a', { href: '#/cases', class: 'mut', text: 'All use cases →' })])]));
+      h('footer', {}, [h('div', { class: 'wrap' }, [h('span', { text: `Q-Route Engine · ${d.title}` }), h('a', { href: '#/results', class: 'mut', text: 'Results for all five →' })])]));
   }
 
   /* ------------------------------------------------------------------ mount: wire the lab, first run */
@@ -172,10 +171,10 @@
   function exportCSV(ctx) { if (!ctx.r) return; QK.download(`qroute-${ctx.name}-${stamp()}.csv`, QK.csv(ctx.d.csv(ctx.r, ctx)), 'text/csv'); QK.toast('Exported the result table as CSV'); }
 
   /* ------------------------------------------------------------------ section nav */
-  function scrollTo(id, instant) { const t = document.getElementById('cs-' + id); if (!t) return; const y = t.getBoundingClientRect().top + scrollY - 118;
-    window.scrollTo({ top: y, behavior: instant ? 'auto' : 'smooth' }); const nm = CUR && CUR.name; if (nm) history.replaceState(null, '', `#/cases/${nm}/${id}`); }
+  function scrollTo(id, instant) { const t = document.getElementById('cs-' + id); if (!t) return; const y = t.getBoundingClientRect().top + scrollY - 176;
+    window.scrollTo({ top: y, behavior: instant ? 'auto' : 'smooth' }); const nm = CUR && CUR.name; if (nm) history.replaceState(null, '', `#/demo/${nm}/${id}`); }
   function navSpy() { SEC.forEach(([id]) => ScrollTrigger.create({ trigger: '#cs-' + id, start: 'top 55%', end: 'bottom 55%', onToggle: s => { if (s.isActive) $$('#csNav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === id)); } }));
-    ScrollTrigger.create({ trigger: '#csNav', start: 'top top+=64', end: 99999, onToggle: s => $('#csNav').classList.toggle('stuck', s.isActive) }); }
+    ScrollTrigger.create({ trigger: '#csNav', start: 'top top+=122', end: 99999, onToggle: s => $('#csNav').classList.toggle('stuck', s.isActive) }); }
   function leave() { if (!CUR) return; CUR.alive = false; if (CUR.rep) CUR.rep.stop(); if (CUR.enc) CUR.enc.kill(); try { CUR.d.leave && CUR.d.leave(CUR); } catch (e) {} QK.tip(null); CUR = null; }
 
   window.QCases = { hub, build, mount, leave, scrollTo, run, title: n => D(n) ? D(n).title : 'Use cases', ORDER, cur: () => CUR, fillSummaries, table };

@@ -3,17 +3,21 @@
   gsap.registerPlugin(ScrollTrigger, SplitText, CustomEase, ScrambleTextPlugin);
   CustomEase.create('qr', '0.2,0.8,0.2,1');
   const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)], NS = 'http://www.w3.org/2000/svg';
+  const nf = (v, d = 0) => (+v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   const sleep = ms => new Promise(r => setTimeout(r, ms)), css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const el = (t, a = {}, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const api = (p, b) => fetch(p, { method: b ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(r => r.json());
-  const PAGES = ['home', 'how', 'demo', 'cases', 'case', 'results', 'team'], NAMES = { home: 'Overview', how: 'How it works', demo: 'Live demo', cases: 'Use cases', case: 'Use case', results: 'Results', team: 'Team' };
+  const PAGES = ['home', 'how', 'demo', 'case', 'results', 'team'], NAMES = { home: 'Overview', how: 'How it works', demo: 'Live demo · Network routing', case: 'Live demo', results: 'Results', team: 'Team' };
   const globeReady = new Promise(r => window.Globe ? r(window.Globe) : addEventListener('globe-ready', () => r(window.Globe), { once: true }));
   let BENCH = null; const benchP = api('/api/benchmark').then(d => (BENCH = d));
   const q3dReady = new Promise(r => window.Q3D ? r() : addEventListener('q3d-ready', r, { once: true })); const BOOT = {};
   let cur = null, curKey = null, busy = false, ctx = null, booted = false;
   const wide = () => innerWidth > 1100;
-  const route = () => { const p = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-    if (p[0] === 'cases' && p[1] && window.QCases && QCases.ORDER.includes(p[1])) return { page: 'case', key: 'case:' + p[1], arg: p[1], sec: p[2] };
+  /* routes: #/demo = network console; #/demo/<fleet|protein|drug|roster>[/<section>] = that problem's lab. Old #/cases links redirect here. */
+  const route = () => { let p = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+    if (p[0] === 'cases') { p = ['demo'].concat(p.slice(1)); history.replaceState(null, '', '#/' + p.join('/')); }
+    if (p[0] === 'demo' && p[1] && p[1] !== 'network' && window.QCases && QCases.ORDER.includes(p[1])) return { page: 'case', key: 'case:' + p[1], arg: p[1], sec: p[2] };
+    if (p[0] === 'demo') return { page: 'demo', key: 'demo', arg: 'network' };
     const pg = PAGES.includes(p[0]) && p[0] !== 'case' ? p[0] : 'home'; return { page: pg, key: pg }; };
   /* live numbers for the overview: one real solve on this server (NSFNET-14, +50% surge, default NY–PA cut, seed 0) */
   let LIVE = null; const liveP = () => LIVE ? Promise.resolve(LIVE) : (BOOT.res ? Promise.resolve(BOOT.res) : api('/api/solve', { topo: 'nsfnet', surge: .5 }).then(r => (BOOT.res = r))).then(r => (LIVE = {
@@ -39,6 +43,7 @@
       ['Dijkstra vs QIEA…', async () => { res = await api('/api/solve', { topo: 'nsfnet', surge: .5 }); BOOT.res = res;
         if (BOOT.ld) { BOOT.ld.setState({ util: res.classical.util, paths: res.classical.paths, flows: res.flows }); setTimeout(() => { if (BOOT.ld) { BOOT.ld.which = 'qiea'; BOOT.ld.setState({ util: res.qiea.util, paths: res.qiea.paths, flows: res.flows }); } }, 2600); }
         return `${res.qiea.time_s.toFixed(2)} s · ${res.evals.toLocaleString()} route sets`; }],
+      ['Loading fleet, protein, drug, roster…', async () => { const S = await QK.SUMMARY.get(); return S ? '4 labs ready' : '4 labs'; }],
       ['Checking the LLM…', async () => st.llm.configured ? `${st.llm.model} · ready` : 'offline mode · no API key'],
     ];
     for (let i = 0; i < tasks.length; i++) {
@@ -64,17 +69,18 @@
   addEventListener('keydown', e => { if (!booted && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); exitLoader(); } });
 
   /* ------------------------------------------------------------------ router + transitions */
-  function pill(name) { if (name === 'case') name = 'cases'; const a = document.querySelector(`.links a[data-to="${name}"]`); $$('.links a').forEach(x => x.classList.toggle('on', x === a)); if (a) gsap.to('#pill', { x: a.offsetLeft, width: a.offsetWidth, duration: .55, ease: 'qr' }); }
+  function pill(name) { if (name === 'case') name = 'demo'; const a = document.querySelector(`.links a[data-to="${name}"]`); $$('.links a').forEach(x => x.classList.toggle('on', x === a)); if (a) gsap.to('#pill', { x: a.offsetLeft, width: a.offsetWidth, duration: .55, ease: 'qr' }); }
   function wipeIn(label) { $('wipeLbl').textContent = label; return gsap.timeline().set('#wipe i', { transformOrigin: '50% 100%' }).to('#wipe i', { scaleY: 1, duration: .5, ease: 'power4.inOut', stagger: .045 })
       .fromTo('#wipeLbl', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .25 }, '-=.2'); }
   function wipeOut() { return gsap.timeline().to('#wipeLbl', { opacity: 0, duration: .15 }).set('#wipe i', { transformOrigin: '50% 0%' }).to('#wipe i', { scaleY: 0, duration: .55, ease: 'power4.inOut', stagger: .045 }); }
   async function go(rt, first) {
     if (busy) return; if (rt.key === curKey) { if (rt.sec && window.QCases) QCases.scrollTo(rt.sec); return; } busy = true; const name = rt.page;
     document.body.classList.remove('navopen'); $('menuBtn').setAttribute('aria-expanded', 'false');
-    if (cur && !first) await wipeIn(name === 'case' ? QCases.title(rt.arg) : NAMES[name]);
+    if (cur && !first) await wipeIn(name === 'case' ? 'Live demo · ' + QCases.title(rt.arg) : NAMES[name]);
     if (cur) leave(cur);
     $$('.page').forEach(p => p.classList.toggle('on', p.dataset.page === name));
     window.scrollTo(0, 0); document.body.style.overflow = name === 'demo' && wide() ? 'hidden' : ''; cur = name; curKey = rt.key; pill(name);
+    document.body.classList.toggle('indemo', name === 'demo' || name === 'case'); dswSet(name === 'case' ? rt.arg : name === 'demo' ? 'network' : null);
     globeReady.then(g => g.mode(name === 'home' ? 'hero' : 'off')); if (document.querySelector('.glow')) gsap.to('.glow', { opacity: name === 'home' ? 1 : .35, duration: .8 });
     enter(name, rt);
     if (!first) await wipeOut();
@@ -118,7 +124,7 @@
   $$('video').forEach(v => { const src = v.querySelector('source').getAttribute('src');
     fetch(src, { method: 'HEAD' }).then(r => { if (r.ok) return; const pl = v.closest('.player');
       if (v.id === 'howVid') { pl.style.background = '#fff'; pl.style.aspectRatio = 'auto'; pl.innerHTML = '<img src="/static/fig/s6_engine.svg" alt="QIEA engine" style="object-fit:contain;padding:24px">'; }
-      else if (v.id === 'filmVid') { pl.innerHTML = '<div class="ph">The 20-second film is not rendered yet — run the film build, then refresh.</div>'; }
+      else if (v.id === 'filmVid') { pl.innerHTML = '<div class="ph">The film could not be loaded.</div>'; }
       else { const ph = pl.querySelector('.ph'); if (ph) ph.hidden = false; v.removeAttribute('controls'); } }).catch(() => {}); });
 
   /* ------------------------------------------------------------------ shared visuals */
@@ -160,7 +166,8 @@
       liveP().then(L => { if (cur !== 'home') return; const rows = { drop: [L.c_drop, L.q_drop, v => v.toFixed(2) + ' Gbps', Math.max(L.c_drop, L.q_drop, .01)], mlu: [L.c_mlu, L.q_mlu, v => Math.round(v) + '%', 120], lat: [L.c_lat, L.q_lat, v => v.toFixed(1) + ' ms', Math.max(L.c_lat, L.q_lat) * 1.2] };
         $$('#cmp .row', page).forEach(r => { const [c, q, f, mx] = rows[r.dataset.k], b = r.querySelectorAll('.b'); r.querySelector('.vals').innerHTML = `${f(c)}<br><span style="color:var(--ac)">${f(q)}</span>`;
           [c, q].forEach((v, i) => gsap.to(b[i], { width: Math.max(.6, v / mx * 100) + '%', duration: 1.3, ease: 'expo.out', delay: i * .12, scrollTrigger: { trigger: '#cmp', start: 'top 88%' } })); }); }).catch(() => {});
-      QK.SUMMARY.get().then(S => { if (!S || cur !== 'home') return; QCases.fillSummaries(page, S); QCases.table($('homeTable'), S); });
+      QK.SUMMARY.get().then(S => { if (!S || cur !== 'home') return; QCases.fillSummaries(page, S); QCases.table($('homeTable'), S); r5($('homeR5'), S); heroCard(S); });
+      heroApps();
       [['v1', qbits], ['v2', (s, W, H) => bitsViz(s, W, H, false)], ['v3', rotViz]].forEach(([id, fn]) => { const s = $(id), [W, H] = size(s); fn(s, W, H); });
       benchP.then(story); hero();
     },
@@ -169,7 +176,7 @@
     demo() { QConsole.mount(); },
     cases() {},
     case(page, rt) { QCases.mount(page, rt.arg, rt.sec); },
-    results() { benchP.then(charts); },
+    results() { benchP.then(charts); QK.SUMMARY.get().then(S => { if (!S || cur !== 'results') return; resultCards($('rCases'), S); QCases.table($('rTable'), S); }); },
     team() { const mq = $('mq'); if (!mq.dataset.dup) { mq.innerHTML += mq.innerHTML; mq.dataset.dup = 1; } gsap.to(mq, { xPercent: -50, duration: 32, ease: 'none', repeat: -1 });
       gsap.from('.avatar', { scale: .6, opacity: 0, duration: .9, ease: 'back.out(1.7)', delay: .4, stagger: .12 }); },
   };
@@ -214,6 +221,56 @@
     ScrollTrigger.create({ trigger: '#storySec', start: 'top top', end: '+=2600', pin: true, scrub: true, onUpdate: t => setStep(Math.max(0, Math.min(3, Math.floor(t.progress * 4)))) });
     ScrollTrigger.refresh();
   }
+
+  /* ------------------------------------------------------------------ all five applications: one formatter per problem (real numbers from cases_summary.json) */
+  const ORD = ['network', 'fleet', 'protein', 'drug', 'roster'];
+  const R = {
+    network: s => ({ c: nf(s.classical, 2), q: nf(s.qiea, 2), unit: 'Gbps lost', short: `${nf(s.qiea, 0)} Gbps lost`, line: `Dijkstra drops ${nf(s.classical, 2)} Gbps; Q-Route drops none`,
+      extra: [['busiest link', `${Math.round(s.extra.mlu_classical * 100)}% → ${Math.round(s.extra.mlu_qiea * 100)}%`], ['cost J', `${nf(s.extra.cost_classical, 0)} → ${nf(s.extra.cost_qiea, 1)}`]] }),
+    fleet: s => ({ c: s.classical, q: s.qiea, unit: 'late stops', short: `${s.qiea} late stops`, line: `${s.classical} late deliveries become ${s.qiea}, on a shorter route`,
+      extra: [['distance', `${nf(s.extra.km_classical, 1)} → ${nf(s.extra.km_qiea, 1)} km`], ['minutes late', `${s.extra.late_min_classical} → ${s.extra.late_min_qiea}`]] }),
+    protein: s => ({ c: s.classical, q: s.qiea, unit: 'H–H contacts', short: `${s.qiea} H–H contacts`, line: `a tighter fold: ${s.classical} → ${s.qiea} hydrophobic contacts`, up: true,
+      extra: [['energy', `${s.extra.energy_classical} → ${s.extra.energy_qiea}`], ['random search', `${s.random} (${s.random_note})`]] }),
+    drug: s => ({ c: nf(s.classical, 2), q: nf(s.qiea, 2), unit: 'design score', short: `score ${nf(s.qiea, 2)}`, line: `matches the brute-force optimum of all ${nf(s.extra.combinations)} molecules`,
+      extra: [['toxicity alerts', `${s.extra.tox_classical} → ${s.extra.tox_qiea}`], ['brute-force optimum', `${nf(s.extra.optimum, 2)} ${s.extra.match ? '✓ matched' : ''}`]] }),
+    roster: s => ({ c: s.classical, q: s.qiea, unit: 'broken rules', short: `${s.qiea} broken rules`, line: `${s.classical} hard-rule breaks become ${s.qiea}, fewer missed preferences`,
+      extra: [['preferences missed', `${s.extra.pref_classical} → ${s.extra.pref_qiea}`], ['cost J', `${nf(s.extra.cost_classical, 1)} → ${nf(s.extra.cost_qiea, 1)}`]] }),
+  };
+  const CD = n => QK.cases[n] || {}, ico = n => CD(n).icon || '';
+  function r5(box, S) { if (!box) return; box.innerHTML = ORD.map(n => { const s = S[n], f = R[n](s), d = CD(n);
+    return `<a class="r5c" href="#/demo/${n}" data-case="${n}"><span class="r5i">${ico(n)}</span><span class="r5k">0${d.n} · ${QK.esc(d.tag || '')}</span><b class="r5t">${QK.esc(d.title)}</b>
+      <span class="r5v"><s>${f.c}</s><span class="ar">→</span><em>${f.q}</em></span><span class="r5u">${QK.esc(f.unit)}${f.up ? ' · higher is better' : ''}</span><span class="r5l">${QK.esc(f.line)}</span><span class="r5go">Run it live →</span></a>`; }).join('');
+    gsap.from(box.children, { y: 24, opacity: 0, duration: .9, ease: 'expo.out', stagger: .07, scrollTrigger: { trigger: box, start: 'top 90%' } }); }
+  function resultCards(box, S) { if (!box) return; const C = QK.C;
+    box.innerHTML = ORD.map(n => { const s = S[n], f = R[n](s), d = CD(n), vals = [['Classical', s.classical, C.classical, s.baseline], ['Random search', s.random, C.random, s.random_note || 'same budget, rotation off'], ['Q-Route', s.qiea, C.qiea, `${s.time_s.toFixed(2)} s · ${nf(s.evals)} evaluations`]], mx = Math.max(...vals.map(v => Math.abs(v[1])), 1e-9);
+      return `<div class="card spot rcase"><div class="rch"><span class="r5i">${ico(n)}</span><div><span class="r5k">0${d.n} · ${QK.esc(d.tag || '')}</span><h3 class="h3">${QK.esc(d.title)}</h3></div><a class="btn sm" href="#/demo/${n}">Run it live →</a></div>
+        <div class="rcm"><span>${QK.esc(s.metric)}</span><span class="mut">${/higher/.test(s.metric) ? 'higher is better' : 'lower is better'}</span></div>
+        ${vals.map(([k, v, c, sub]) => `<div class="rr2"><div class="rk"><i style="background:${c}"></i>${k}</div><div class="rb"><i style="background:${c};width:0" data-w="${Math.max(2, Math.abs(v) / mx * 100)}"></i></div><b class="mono">${d.fmtSum ? d.fmtSum(v) : v}</b><small>${QK.esc(sub)}</small></div>`).join('')}
+        <div class="rcx">${f.extra.map(([k, v]) => `<div><span>${QK.esc(k)}</span><b class="mono">${QK.esc(v)}</b></div>`).join('')}</div>
+        <div class="help">${QK.esc(s.scenario)} · ${QK.esc(s.items)} · ${s.qbits} Q-bits</div></div>`; }).join('');
+    ScrollTrigger.batch($$('.rcase', box), { start: 'top 92%', once: true, onEnter: b => gsap.from(b, { y: 26, opacity: 0, duration: .9, ease: 'expo.out', stagger: .08 }) });
+    $$('.rb i', box).forEach((e, i) => gsap.to(e, { width: e.dataset.w + '%', duration: 1.2, delay: .3 + (i % 3) * .1, ease: 'expo.out', scrollTrigger: { trigger: e.closest('.rcase'), start: 'top 92%' } })); ScrollTrigger.refresh(); }
+  function heroApps() { const b = $('happs'); if (!b || b.dataset.on) return; b.dataset.on = 1;
+    b.innerHTML = ORD.map(n => `<a href="#/demo/${n}" data-case="${n}" title="Run ${QK.esc(CD(n).title)} live"><span>${ico(n)}</span>${QK.esc(CD(n).title)}</a>`).join(''); }
+  let hcT = null;
+  function heroCard(S) { const box = $('hcard'); if (!box) return; clearInterval(hcT); let i = 0;
+    $('hcDots').innerHTML = ORD.map(() => '<i></i>').join('');
+    const show = () => { if (cur !== 'home') { clearInterval(hcT); return; } const n = ORD[i], s = S[n], f = R[n](s);
+      gsap.timeline().to(['#hcT', '#hcC', '#hcQ', '#hcM', '#hcIco'], { opacity: 0, y: -6, duration: .22, stagger: .02 })
+        .add(() => { $('hcIco').innerHTML = ico(n); $('hcT').textContent = CD(n).title; $('hcC').textContent = f.c; $('hcQ').textContent = f.q + ' ' + f.unit; $('hcM').textContent = f.line;
+          box.onclick = () => { location.hash = '#/demo/' + n; }; $$('#hcDots i').forEach((d, j) => d.classList.toggle('on', j === i)); })
+        .fromTo(['#hcIco', '#hcT', '#hcC', '#hcQ', '#hcM'], { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: .45, ease: 'expo.out', stagger: .05 });
+      i = (i + 1) % ORD.length; };
+    show(); hcT = setInterval(show, 3400); }
+
+  /* ------------------------------------------------------------------ live demo: the five-problem switcher */
+  let dswBuilt = false;
+  function dswBuild() { if (dswBuilt || !window.QK) return; dswBuilt = true; const box = $('dswTabs');
+    ORD.forEach(n => { const d = CD(n); box.insertAdjacentHTML('beforeend', `<a class="dtab" role="tab" href="#/demo/${n}" data-n="${n}"><span class="ico">${ico(n)}</span><span class="tx"><b>${QK.esc(d.title)}</b><small data-dsum="${n}">${QK.esc(d.tag || '')}</small></span></a>`); });
+    QK.SUMMARY.get().then(S => { if (!S) return; ORD.forEach(n => { const e = box.querySelector(`[data-dsum="${n}"]`); if (e) e.textContent = R[n](S[n]).short + ' · Q-Route'; }); }); }
+  function dswSet(n) { dswBuild(); $$('#dswTabs .dtab').forEach(a => a.classList.toggle('on', a.dataset.n === n)); const a = n && document.querySelector(`#dswTabs .dtab[data-n="${n}"]`);
+    if (a) requestAnimationFrame(() => { gsap.to('#dswPill', { x: a.offsetLeft, width: a.offsetWidth, opacity: 1, duration: .55, ease: 'qr' }); const t = $('dswTabs'); if (t.scrollWidth > t.clientWidth) t.scrollTo({ left: a.offsetLeft - 20, behavior: 'smooth' }); }); }
+  addEventListener('resize', () => { const a = document.querySelector('#dswTabs .dtab.on'); if (a) gsap.set('#dswPill', { x: a.offsetLeft, width: a.offsetWidth }); });
 
   /* ------------------------------------------------------------------ results charts */
   function charts() {
@@ -264,6 +321,6 @@
   }
 
   /* ------------------------------------------------------------------ start */
-  if (new URLSearchParams(location.search).has('nointro') || /^#\/cases\/./.test(location.hash)) { $('loader').style.display = 'none'; document.body.classList.remove('loading'); booted = true; globeReady.then(g => g.instant()); go(route(), true); }
+  if (new URLSearchParams(location.search).has('nointro') || /^#\/(cases|demo)\/./.test(location.hash)) { $('loader').style.display = 'none'; document.body.classList.remove('loading'); booted = true; globeReady.then(g => g.instant()); go(route(), true); }
   else boot();
 })();

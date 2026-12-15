@@ -7,7 +7,7 @@
 <meta name="description" content="Q-Route races classical shortest-path routing against a quantum-inspired optimizer and keeps networks flowing when links congest or fibres fail.">
 <link rel="preload" href="/static/vendor/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/vendor/maplibre-gl.css">
-<link rel="stylesheet" href="/static/css/site.css?v=14">
+<link rel="stylesheet" href="/static/css/site.css?v=17">
 </head>
 <body class="loading">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -31,21 +31,19 @@
   <div class="l">
     <div class="top"><span class="mark"><svg width="28" height="28"><use href="#mk"/></svg></span>Q-Route</div>
     <div class="body">
-      <span class="eyebrow" data-ld><i></i>Hack-AI-Thon 2026 · Problem ET-08</span>
+      <span class="eyebrow" data-ld><i></i>Team ReZero · Hack-AI-Thon 2026 · ET-08</span>
       <h1 id="ldTitle">Q-Route</h1>
-      <p class="tag" data-ld>Quantum-inspired routing that keeps networks flowing when links congest or fibres fail.</p>
-      <p class="desc" data-ld>Q-Route runs the classic shortest-path router and a quantum-inspired optimizer on the same live network, scores both, and lets an LLM explain every decision in plain English. The same engine also plans deliveries, folds proteins, designs molecules and builds rosters.</p>
-      <div class="how3" data-ld>
-        <div><b>01 · STRESS</b><span>Add a traffic surge or cut a fibre link.</span></div>
-        <div><b>02 · RACE</b><span>Dijkstra and Q-Route re-plan the same traffic.</span></div>
-        <div><b>03 · EXPLAIN</b><span>See the score, then ask why a route moved.</span></div>
+      <p class="tag" data-ld>One quantum-inspired engine. Five real problems, each raced live against the classical method.</p>
+      <div class="lapps" data-ld>
+        <span><b>01</b>Network routing</span><span><b>02</b>Fleet delivery</span><span><b>03</b>Protein folding</span><span><b>04</b>Drug design</span><span><b>05</b>Shift rostering</span>
       </div>
       <div class="boot" data-ld>
         <div class="row" data-b="0"><span class="st"></span>Loading network topology<span class="det"></span></div>
         <div class="row" data-b="1"><span class="st"></span>Generating traffic flows<span class="det"></span></div>
         <div class="row" data-b="2"><span class="st"></span>Preparing the Q-bit register<span class="det"></span></div>
         <div class="row" data-b="3"><span class="st"></span>Racing both routers once<span class="det"></span></div>
-        <div class="row" data-b="4"><span class="st"></span>Connecting to Qualcomm Cloud AI<span class="det"></span></div>
+        <div class="row" data-b="4"><span class="st"></span>Loading the four other problems<span class="det"></span></div>
+        <div class="row" data-b="5"><span class="st"></span>Connecting to Qualcomm Cloud AI<span class="det"></span></div>
         <div class="bar"><i id="ldBar"></i></div>
         <div class="foot"><span id="ldMsg">Starting…</span><span id="ldPct">0%</span></div>
       </div>
@@ -67,7 +65,6 @@
     <a href="#/" data-to="home">Overview</a>
     <a href="#/how" data-to="how">How it works</a>
     <a href="#/demo" data-to="demo">Live demo</a>
-    <a href="#/cases" data-to="cases">Use cases</a>
     <a href="#/results" data-to="results">Results</a>
     <a href="#/team" data-to="team">Team</a>
   </div>
@@ -79,35 +76,42 @@
   <div id="prog"></div>
 </nav>
 
+<!-- ============================== LIVE DEMO: problem switcher (shown on every demo page) ============================== -->
+<div id="dsw" aria-label="Choose a problem"><div class="dsw-in">
+  <span class="dl"><i></i>Live demo<small>pick a problem</small></span>
+  <div class="dt" id="dswTabs" role="tablist"><span class="dpill" id="dswPill"></span></div>
+</div></div>
+
 <main id="view">
 <!-- ============================== HOME ============================== -->
 <section class="page" data-page="home">
   <div class="hero">
-    <div class="art"><canvas id="hero3d" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+    <div class="hblob b1"></div><div class="hblob b2"></div><div class="hgrid"></div>
+    <div class="art"><canvas id="hero3d" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+      <div class="hcard" id="hcard" aria-live="polite"><div class="hc-top"><span class="hc-ico" id="hcIco"></span><span class="hc-k" id="hcK">Measured on this server</span><span class="hc-dots" id="hcDots"></span></div>
+        <div class="hc-t" id="hcT">Network routing</div><div class="hc-row"><span class="hc-c" id="hcC">—</span><span class="hc-ar">→</span><span class="hc-q" id="hcQ">—</span></div><div class="hc-m" id="hcM">loading…</div></div>
+    </div>
     <div class="wrap">
       <div>
         <span class="eyebrow" data-h><i></i>Team ReZero · Hack-AI-Thon 2026 · ET-08</span>
-        <h1 class="h1" data-split>Routing that survives <span class="grad">rush hour.</span></h1>
-        <p class="lead" data-h>When traffic surges or a fibre is cut, shortest-path routing piles everything onto the same links and drops packets. Q-Route searches the whole network the quantum-inspired way — and explains every reroute.</p>
+        <h1 class="h1" data-split>One quantum-inspired engine. <span class="grad">Five problems solved.</span></h1>
+        <p class="lead" data-h>Q-Route keeps networks flowing through traffic surges and fibre cuts. The same Q-bit search also plans delivery fleets, folds proteins, designs drug molecules and builds hospital rosters, and every answer is raced live against the classical method.</p>
         <div class="ctas" data-h>
-          <a class="btn pri lg mag" href="#/demo">Launch live demo <svg class="i arr"><use href="#i-arrow"/></svg></a>
-          <button class="btn lg mag" data-film><svg class="i"><use href="#i-film"/></svg>Watch the 20-second film</button>
+          <a class="btn pri lg mag" href="#/demo">Launch the live demo <svg class="i arr"><use href="#i-arrow"/></svg></a>
+          <button class="btn lg mag" data-film><svg class="i"><use href="#i-film"/></svg>Watch the 3-minute film</button>
         </div>
-        <div class="badges" data-h><span>Qualcomm Cloud AI Playground</span><span>Quantum-inspired (QIEA)</span><span>Explained by an LLM</span></div>
+        <div class="happs" data-h id="happs"></div>
       </div>
       <div></div>
     </div>
     <div class="scrollhint"><i></i>scroll</div>
   </div>
 
-  <section class="block" style="padding-top:20px">
+  <section class="block" style="padding-top:34px">
     <div class="wrap">
-      <div class="stats" data-r id="homeStats">
-        <div class="stat"><div class="v"><span data-live="c_drop" data-dec="2">—</span><small>→ <span data-live="q_drop" data-dec="0">—</span> Gbps</small></div><div class="k">traffic dropped</div><div class="s">Dijkstra → Q-Route, +50% surge + fibre cut</div></div>
-        <div class="stat"><div class="v"><span data-live="q_mlu" data-dec="0">—</span><small>%</small></div><div class="k">busiest link with Q-Route</div><div class="s">vs <span data-live="c_mlu" data-dec="0">—</span>% with shortest path</div></div>
-        <div class="stat"><div class="v"><span data-live="q_time" data-dec="2">—</span><small>s</small></div><div class="k">to re-plan <span data-live="flows" data-dec="0">30</span> flows</div><div class="s"><span data-live="evals" data-dec="0">4,800</span> route sets scored</div></div>
-        <div class="stat"><div class="v">10<sup style="font-size:.5em" data-live="space" data-dec="0">27</sup></div><div class="k">possible route sets</div><div class="s"><span data-live="flows" data-dec="0">30</span> flows × 8 paths each</div></div>
-      </div>
+      <div class="sec-head" style="margin-bottom:22px"><span class="eyebrow" data-r><i></i>Results · all five applications</span><h2 class="h2" data-split>Same engine, five wins. <span class="mut">Measured, not promised.</span></h2></div>
+      <div class="r5" id="homeR5" data-r></div>
+      <div class="help" style="margin-top:12px" data-r>Default instance of each problem, seed 0, regenerated by <span class="mono">python3 cases_bench.py</span>. Click any card to run it live.</div>
     </div>
   </section>
 
@@ -159,14 +163,14 @@
 
   <section class="block">
     <div class="wrap">
-      <div class="sec-head"><span class="eyebrow" data-r><i></i>Five use cases</span><h2 class="h2" data-split>One engine. <span class="mut">Five very different problems.</span></h2>
-        <p class="lead" data-r>Anything shaped like “pick one option per item, under shared constraints, at minimum cost” runs on the same quantum-inspired core. Each case has its own page with a live lab.</p></div>
+      <div class="sec-head"><span class="eyebrow" data-r><i></i>Inside the live demo</span><h2 class="h2" data-split>One engine. <span class="mut">Five very different problems.</span></h2>
+        <p class="lead" data-r>Anything shaped like “pick one option per item, under shared constraints, at minimum cost” runs on the same quantum-inspired core. Pick any of the five in the live demo: set it up, add a rule in plain English, race Q-Route against the classical method, watch the Q-bits converge and ask why it won.</p></div>
       <div class="domains" id="homeCases">
-        <a class="card spot dom" data-r data-case="network" href="#/cases/network"><span class="dk">01 · ET-08</span><h3 class="h3">Network routing</h3><p>30 flows, a surge and a fibre cut.</p><div class="dv" data-sum="network"></div><span class="go">Open the lab →</span></a>
-        <a class="card spot dom" data-r data-case="fleet" href="#/cases/fleet"><span class="dk">02 · LOGISTICS</span><h3 class="h3">Fleet delivery</h3><p>Vans, deadlines, real Bengaluru roads.</p><div class="dv" data-sum="fleet"></div><span class="go">Open the lab →</span></a>
-        <a class="card spot dom" data-r data-case="protein" href="#/cases/protein"><span class="dk">03 · BIOLOGY</span><h3 class="h3">Protein folding</h3><p>An HP chain on a 3D lattice.</p><div class="dv" data-sum="protein"></div><span class="go">Open the lab →</span></a>
-        <a class="card spot dom" data-r data-case="drug" href="#/cases/drug"><span class="dk">04 · CHEMISTRY</span><h3 class="h3">Drug design</h3><p>6 sites × 8 groups, checked exhaustively.</p><div class="dv" data-sum="drug"></div><span class="go">Open the lab →</span></a>
-        <a class="card spot dom" data-r data-case="roster" href="#/cases/roster"><span class="dk">05 · HEALTHCARE</span><h3 class="h3">Shift rostering</h3><p>Nurses, leave and fairness.</p><div class="dv" data-sum="roster"></div><span class="go">Open the lab →</span></a>
+        <a class="card spot dom" data-r data-case="network" href="#/demo/network"><span class="dk">01 · ET-08</span><h3 class="h3">Network routing</h3><p>30 flows, a surge and a fibre cut.</p><div class="dv" data-sum="network"></div><span class="go">Run it live →</span></a>
+        <a class="card spot dom" data-r data-case="fleet" href="#/demo/fleet"><span class="dk">02 · LOGISTICS</span><h3 class="h3">Fleet delivery</h3><p>Vans, deadlines, real Bengaluru roads.</p><div class="dv" data-sum="fleet"></div><span class="go">Run it live →</span></a>
+        <a class="card spot dom" data-r data-case="protein" href="#/demo/protein"><span class="dk">03 · BIOLOGY</span><h3 class="h3">Protein folding</h3><p>An HP chain on a 3D lattice.</p><div class="dv" data-sum="protein"></div><span class="go">Run it live →</span></a>
+        <a class="card spot dom" data-r data-case="drug" href="#/demo/drug"><span class="dk">04 · CHEMISTRY</span><h3 class="h3">Drug design</h3><p>6 sites × 8 groups, checked exhaustively.</p><div class="dv" data-sum="drug"></div><span class="go">Run it live →</span></a>
+        <a class="card spot dom" data-r data-case="roster" href="#/demo/roster"><span class="dk">05 · HEALTHCARE</span><h3 class="h3">Shift rostering</h3><p>Nurses, leave and fairness.</p><div class="dv" data-sum="roster"></div><span class="go">Run it live →</span></a>
       </div>
       <div class="card tcard" data-r><div class="tscroll"><table class="tbl ctbl" id="homeTable"></table></div><div class="help tnote"></div></div>
     </div>
@@ -200,9 +204,9 @@
 
   <section class="block"><div class="wrap"><div class="cta" data-r>
     <span class="eyebrow"><i></i>Live demo</span>
-    <h2 class="h2" style="margin-top:22px" data-split>Break the network yourself.</h2>
-    <p class="lead" style="margin:18px auto 0">Drag the surge slider, cut a fibre, type a rule in plain English — and watch both routers answer in real time.</p>
-    <div class="btns"><a class="btn pri lg mag" href="#/demo">Launch the console <svg class="i arr"><use href="#i-arrow"/></svg></a><button class="btn lg mag" data-film><svg class="i"><use href="#i-film"/></svg>Watch the film</button></div>
+    <h2 class="h2" style="margin-top:22px" data-split>Break it yourself. Five ways.</h2>
+    <p class="lead" style="margin:18px auto 0">Cut a fibre, add a delivery stop, flip a residue, re-weight a molecule or put a nurse on leave, and watch Q-Route and the classical method answer in real time.</p>
+    <div class="btns"><a class="btn pri lg mag" href="#/demo">Launch the live demo <svg class="i arr"><use href="#i-arrow"/></svg></a><button class="btn lg mag" data-film><svg class="i"><use href="#i-film"/></svg>Watch the 3-minute film</button></div>
   </div></div></section>
   <footer><div class="wrap"><span>Q-Route · Team ReZero · R V College of Engineering, Bengaluru</span><span>Built on Qualcomm Cloud AI Playground · Hack-AI-Thon 2026 · ET-08</span></div></footer>
 </section>
@@ -305,28 +309,8 @@
   </div>
 </section>
 
-<!-- ============================== USE CASES (hub) ============================== -->
-<section class="page" data-page="cases">
-  <div class="wrap phead" style="padding-bottom:30px">
-    <span class="eyebrow" data-h><i></i>One engine, five problems</span>
-    <h1 class="h1" style="margin:24px 0 22px;font-size:clamp(40px,5vw,76px)" data-split>Pick one option per item. <span class="mut">Minimise the cost.</span></h1>
-    <p class="lead" data-h>Network routing is the first use. Swap the encoder and the cost function, and the same Q-bit search plans deliveries, folds proteins, designs molecules and builds rosters. Each case has a live lab that races Q-Route against the classical method and a random-search control.</p>
-  </div>
-  <div class="wrap">
-    <div class="hubgrid" id="hubGrid"></div>
-    <div class="sec-head" style="margin:90px 0 26px"><span class="eyebrow" data-r><i></i>Side by side</span><h2 class="h2" data-split>Same core. <span class="mut">Same honest comparison.</span></h2></div>
-    <div class="card tcard" data-r><div class="tscroll"><table class="tbl ctbl" id="cmpTable"></table></div><div class="help tnote"></div></div>
-    <div class="notes" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      <div class="card" data-r><b>Same core, different encoders</b>Every case uses the identical QIEA loop: superposition, measurement, scoring, rotation and tunnelling. Only the meaning of the Q-bits and the cost function change.</div>
-      <div class="card" data-r><b>Always against a baseline</b>Each result is compared with the method people use first, and with random search on the same evaluation budget, so the rotation gate has to earn its keep.</div>
-      <div class="card" data-r><b>Honest scale</b>These are small, synthetic proof-of-concept models: optimisation demos, not real drug discovery, protein prediction or clinical scheduling.</div>
-    </div>
-  </div>
-  <section class="block" style="padding-top:60px"><div class="wrap" style="text-align:center"><a class="btn pri lg mag" href="#/cases/network">Start with network routing <svg class="i arr"><use href="#i-arrow"/></svg></a></div></section>
-  <footer><div class="wrap"><span>Q-Route Engine · Team ReZero</span><span>One quantum-inspired optimizer, five problems</span></div></footer>
-</section>
 
-<!-- ============================== USE CASE (deep page, built by cases.js) ============================== -->
+<!-- ============================== LIVE DEMO · one problem (built by cases.js) ============================== -->
 <section class="page cpage" data-page="case"></section>
 
 <!-- ============================== RESULTS ============================== -->
@@ -334,9 +318,13 @@
   <div class="wrap phead">
     <span class="eyebrow" data-h><i></i>Benchmark</span>
     <h1 class="h1" style="margin:24px 0 22px;font-size:clamp(42px,5.4vw,80px)" data-split>Measured, not promised.</h1>
-    <p class="lead" data-h>NSFNET-14 (14 cities, 21 links × 10 Gbps), 30 seeded traffic flows, three scenarios, 10 random seeds each. Every number here is re-computed by <span class="mono" style="color:var(--tx)">python3 benchmark.py</span>.</p>
+    <p class="lead" data-h>All five applications of the same quantum-inspired engine, each against the method people reach for first and against random search on the same evaluation budget. Every number is re-computed by <span class="mono" style="color:var(--tx)">python3 cases_bench.py</span> and <span class="mono" style="color:var(--tx)">python3 benchmark.py</span>.</p>
   </div>
   <div class="wrap">
+    <div class="rcases" id="rCases"></div>
+    <div class="card tcard" data-r style="margin-top:18px"><div class="tscroll"><table class="tbl ctbl" id="rTable"></table></div><div class="help tnote"></div></div>
+    <div class="sec-head" style="margin:84px 0 26px"><span class="eyebrow" data-r><i></i>Deep dive · network routing (ET-08)</span><h2 class="h2" data-split>10 seeds, three scenarios. <span class="mut">NSFNET-14, 30 flows.</span></h2>
+      <p class="lead" data-r>14 cities, 21 links × 10 Gbps, 30 seeded traffic flows, normal load, a +50% surge, and the surge plus a fibre cut. Re-computed by <span class="mono">python3 benchmark.py</span>.</p></div>
     <div class="kgrid" id="rk"></div>
     <div class="chgrid">
       <div class="card chart" data-r><h3>Busiest link, three scenarios</h3><div class="sub">Above 100% the link is full and packets are dropped. Error bars: ±1 s.d. over 10 seeds.</div><svg id="c1"></svg><div class="legend"><span><i style="background:var(--mu)"></i>Dijkstra</span><span><i style="background:var(--ac)"></i>Q-Route</span></div></div>
@@ -360,20 +348,19 @@
 <section class="page" data-page="team">
   <div class="wrap phead">
     <span class="eyebrow" data-h><i></i>Team ReZero</span>
-    <h1 class="h1" style="margin:24px 0 22px;font-size:clamp(42px,5.4vw,80px)" data-split>Three engineers. One very busy network.</h1>
+    <h1 class="h1" style="margin:24px 0 22px;font-size:clamp(42px,5.4vw,80px)" data-split>Two engineers. One engine, five problems.</h1>
     <p class="lead" data-h>R V College of Engineering, Bengaluru · Hack-AI-Thon 2026, Bengaluru edition · Problem statement ET-08: Quantum-Inspired Network Route Optimizer.</p>
   </div>
   <div class="wrap">
     <div class="people">
       <div class="card spot person" data-r><div class="avatar" style="background:#12804F">BR</div><div><h3 class="h3">Bahumanya R G</h3><div class="role">TEAM LEAD</div></div></div>
       <div class="card spot person" data-r><div class="avatar" style="background:#E8641B">HV</div><div><h3 class="h3">Harshith V M</h3><div class="role">TEAM MEMBER</div></div></div>
-      <div class="card spot person" data-r><div class="avatar" style="background:#0B5E39">CK</div><div><h3 class="h3">Cheritha Kaiwar</h3><div class="role">TEAM MEMBER</div></div></div>
     </div>
   </div>
   <div class="marquee"><div class="track" id="mq"><span>Qualcomm Cloud AI 100</span><span>Llama-3.1-8B</span><span>Python</span><span>FastAPI</span><span>NetworkX</span><span>NumPy</span><span>GSAP</span><span>Three.js</span><span>Remotion</span><span>HyperFrames</span></div></div>
   <section class="block"><div class="wrap">
-    <div class="sec-head"><span class="eyebrow" data-r><i></i>The film</span><h2 class="h2" data-split>Q-Route in 20 seconds.</h2></div>
-    <div class="player" data-r><video id="teamVid" controls playsinline preload="none" poster="/static/media/qroute-film-poster.jpg"><source src="/static/media/qroute-film.mp4" type="video/mp4"></video><div class="ph" id="teamPh" hidden>Film is rendering…</div></div>
+    <div class="sec-head"><span class="eyebrow" data-r><i></i>The film</span><h2 class="h2" data-split>Q-Route in 3 minutes.</h2></div>
+    <div class="player" data-r><video id="teamVid" controls playsinline preload="none" poster="/media/qroute-demo-poster.jpg"><source src="/media/qroute-demo.mp4" type="video/mp4"></video><div class="ph" id="teamPh" hidden>Film is rendering…</div></div>
   </div></section>
   <section class="block" style="padding-top:0"><div class="wrap">
     <div class="sec-head"><span class="eyebrow" data-r><i></i>What's next</span><h2 class="h2" data-split>From a laptop to a production SDN controller.</h2></div>
@@ -387,7 +374,7 @@
 </section>
 </main>
 
-<div id="modal"><div class="box"><button class="ib x" id="mx"><svg class="i"><use href="#i-x"/></svg></button><div class="player"><video id="filmVid" controls playsinline preload="none" poster="/static/media/qroute-film-poster.jpg"><source src="/static/media/qroute-film.mp4" type="video/mp4"></video></div></div></div>
+<div id="modal"><div class="box"><button class="ib x" id="mx"><svg class="i"><use href="#i-x"/></svg></button><div class="player"><video id="filmVid" controls playsinline preload="none" poster="/media/qroute-demo-poster.jpg"><source src="/media/qroute-demo.mp4" type="video/mp4"></video></div></div></div>
 <div id="toasts"></div>
 <div class="tip" id="tip"></div>
 <div id="stage"><div class="h"><b id="stN">Step 1 of 6</b><span id="stName"></span><span style="margin-left:auto"><kbd>Esc</kbd> stop</span></div><div class="t" id="stT"></div><div class="bar" id="stBar"></div></div>
@@ -408,7 +395,7 @@
 <script src="/static/js/case-protein.js?v=3"></script>
 <script src="/static/js/case-drug.js?v=3"></script>
 <script src="/static/js/case-roster.js?v=2"></script>
-<script src="/static/js/cases.js?v=13"></script>
-<script src="/static/js/app.js?v=12"></script>
+<script src="/static/js/cases.js?v=14"></script>
+<script src="/static/js/app.js?v=14"></script>
 </body>
 </html>
